@@ -7,6 +7,10 @@ add_library(winserial_core STATIC
     app/EscapeKeys.h
     app/Help.cpp
     app/Help.h
+    app/OpenPlan.cpp
+    app/OpenPlan.h
+    app/ProfileCommands.cpp
+    app/ProfileCommands.h
     app/RulesCommands.cpp
     app/RulesCommands.h
     app/RulesSource.cpp
@@ -17,6 +21,10 @@ add_library(winserial_core STATIC
     config/HighlightConfig.h
     config/JsonFile.cpp
     config/JsonFile.h
+    config/Migration.cpp
+    config/Migration.h
+    config/Profiles.cpp
+    config/Profiles.h
     config/RegistrySettings.cpp
     config/RegistrySettings.h
     console/Console.cpp

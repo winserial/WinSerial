@@ -3,9 +3,13 @@
 #include "Version.h"
 #include "app/Bridge.h"
 #include "app/Help.h"
+#include "app/OpenPlan.h"
+#include "app/ProfileCommands.h"
 #include "app/RulesCommands.h"
 #include "app/RulesSource.h"
 #include "cli/CommandLine.h"
+#include "config/JsonFile.h"
+#include "config/Migration.h"
 #include "config/RegistrySettings.h"
 #include "console/Console.h"
 #include "console/InputReader.h"
@@ -15,6 +19,7 @@
 #include "serial/Link.h"
 #include "serial/PortList.h"
 #include "ui/Dialogs.h"
+#include "util/Paths.h"
 #include "util/Utf8.h"
 
 #include <windows.h>
@@ -34,35 +39,17 @@ constexpr int kExitError = 1;
 constexpr int kExitUsage = 2;
 constexpr int kExitPortError = 255; // port could not be opened, or was lost
 
+using winserial::app::OpenPlan;
 using winserial::cli::Options;
+namespace config = winserial::config;
 namespace console = winserial::console;
 namespace serial = winserial::serial;
 
-// The dialog's Registry settings as command-line options.
-Options FromRegistry(const winserial::config::SerialConfig &cfg)
+std::unique_ptr<serial::Link> Open(boost::asio::io_context &io, const OpenPlan &plan, std::string *error)
 {
-    Options o;
-    o.action = winserial::cli::Action::Connect;
-    o.port = "COM" + std::to_string(cfg.Serial);
-    o.settings.baud = cfg.BaudRate;
-    o.settings.dataBits = static_cast<int>(cfg.WordLength);
-    o.settings.stopBits = cfg.StopBit == 1   ? serial::StopBits::OnePointFive
-                          : cfg.StopBit == 2 ? serial::StopBits::Two
-                                             : serial::StopBits::One;
-    o.settings.parity = cfg.Parity == 1 ? serial::Parity::Odd : cfg.Parity == 2 ? serial::Parity::Even : serial::Parity::None;
-    o.settings.flow = cfg.FlowControl == 1   ? serial::FlowControl::XonXoff
-                      : cfg.FlowControl == 2 ? serial::FlowControl::RtsCts
-                                             : serial::FlowControl::None;
-    o.echo = cfg.EchoMode == 1;
-    o.highlight = cfg.KeywordHighlighting == 1;
-    return o;
-}
-
-std::unique_ptr<serial::Link> Open(boost::asio::io_context &io, const Options &o, std::string *error)
-{
-    if (!o.testPipe.empty())
-        return serial::Link::OpenPipe(io, o.testPipe, error);
-    return serial::Link::OpenPort(io, o.port, o.settings, error);
+    if (!plan.testPipe.empty())
+        return serial::Link::OpenPipe(io, plan.testPipe, error);
+    return serial::Link::OpenPort(io, plan.port, plan.settings, error);
 }
 
 std::string PortText(const serial::Link &link)
@@ -75,32 +62,47 @@ std::string PortText(const serial::Link &link)
     return link.Name();
 }
 
-int RunSession(boost::asio::io_context &io, serial::Link &link, const Options &o)
+// The port opened: move it to the front of the recent list (not for the test pipe).
+void RecordHistory(const OpenPlan &plan)
+{
+    if (!plan.testPipe.empty())
+        return;
+    config::SettingsLock lock; // several tabs may open ports at the same time
+    auto recent = config::LoadHistory(config::HistoryPath());
+    config::RecordRecent(recent, winserial::app::RecentFromPlan(plan));
+    std::string error;
+    if (!config::SaveHistory(config::HistoryPath(), recent, &error))
+        console::PrintError("winserial: " + error + "\n");
+}
+
+int RunSession(boost::asio::io_context &io, serial::Link &link, const OpenPlan &plan)
 {
     console::ConsoleModeGuard guard;
     guard.EnableVtOutput();
     guard.EnableRawInput();
 
-    const std::string settings = o.testPipe.empty() ? serial::Describe(o.settings) : "(test pipe)";
-    console::SetTitle("WinSerial: " + link.Name());
+    const std::string settings = plan.testPipe.empty() ? serial::Describe(plan.settings) : "(test pipe)";
+    const std::string label = winserial::app::PlanLabel(plan, link.Name());
+    console::SetTitle("WinSerial: " + (plan.profileName.empty() ? link.Name() : plan.profileName));
     console::OutputWriter output;
-    output.Write(winserial::app::BannerText(link.Name(), settings));
+    output.Write(winserial::app::BannerText(label, settings));
 
     // Rules from highlight.json (built-in ones without it). The highlighter always exists, so
     // Ctrl+] f can turn it on after --no-highlight.
-    winserial::app::RulesSource rules(winserial::config::HighlightConfigPath(), o.highlightSets);
+    winserial::app::RulesSource rules(config::HighlightConfigPath(), plan.highlightSets);
     const auto loaded = rules.Load();
     for (const auto &m : loaded.messages)
         output.Write("[winserial] highlight " + m + "\r\n");
     winserial::highlight::Highlighter highlighter(loaded.compiled.matcher, loaded.compiled.styles);
-    highlighter.SetEnabled(o.highlight);
+    highlighter.SetEnabled(plan.highlight);
 
     winserial::app::SessionOptions so;
     so.portText = PortText(link);
+    so.profileText = plan.profileId.empty() ? std::string() : plan.profileId + " (" + plan.profileName + ")";
     so.settingsText = settings;
-    so.echo = o.echo;
-    so.enter = o.enter;
-    so.flushDelay = winserial::app::FlushDelay(o.testPipe.empty() ? std::optional(o.settings) : std::nullopt);
+    so.echo = plan.echo;
+    so.enter = plan.enter;
+    so.flushDelay = winserial::app::FlushDelay(plan.testPipe.empty() ? std::optional(plan.settings) : std::nullopt);
 
     winserial::app::Bridge bridge(io, link, output, highlighter, &rules, so);
     console::InputReader input;
@@ -115,27 +117,52 @@ int RunSession(boost::asio::io_context &io, serial::Link &link, const Options &o
     return kExitOk;
 }
 
+bool NeedConsole()
+{
+    if (console::StdinIsConsole())
+        return true;
+    console::PrintError("winserial: needs a console (run it in Windows Terminal or a console window)\n");
+    return false;
+}
+
 int Connect(const Options &o)
 {
-    if (!console::StdinIsConsole())
-    {
-        console::PrintError("winserial: needs a console (run it in Windows Terminal or a console window)\n");
+    if (!NeedConsole())
         return kExitError;
+
+    config::ProfileFile profiles;
+    const config::Profile *profile = nullptr;
+    if (!o.profileId.empty())
+    {
+        profiles = config::LoadProfiles(config::ProfilesPath());
+        for (const auto &e : profiles.errors)
+            console::PrintError("winserial: profiles.json: " + e + "\n");
+        profile = config::FindProfile(profiles.profiles, o.profileId);
+        if (!profile)
+        {
+            console::PrintError("winserial: no profile '" + o.profileId + "' (winserial --list shows them)\n");
+            return kExitUsage;
+        }
     }
+    const OpenPlan plan = winserial::app::MakePlan(o, profile);
+
     boost::asio::io_context io;
     std::string error;
-    auto link = Open(io, o, &error);
+    auto link = Open(io, plan, &error);
     if (!link)
     {
         console::PrintError("winserial: " + error + "\n");
         return kExitPortError;
     }
-    return RunSession(io, *link, o);
+    RecordHistory(plan);
+    return RunSession(io, *link, plan);
 }
 
 // No port on the command line: the 1.x flow. The dialog comes back when the port cannot be opened.
-int RunDialog()
+int RunDialog(const Options &o)
 {
+    if (!NeedConsole())
+        return kExitError;
     for (;;)
     {
         HWND parent = ::GetForegroundWindow();
@@ -144,16 +171,24 @@ int RunDialog()
         if (!winserial::ui::ShowSettingsDialog(parent))
             return kExitOk;
 
-        const Options o = FromRegistry(winserial::config::ReadSerialConfig());
+        const auto cfg = config::ReadSerialConfig();
+        OpenPlan plan;
+        plan.port = "COM" + std::to_string(cfg.Serial);
+        plan.settings = config::ToLineSettings(cfg);
+        plan.echo = cfg.EchoMode == 1;
+        plan.highlight = cfg.KeywordHighlighting == 1;
+        plan.highlightSets = o.highlightSets;
+
         boost::asio::io_context io;
         std::string error;
-        auto link = Open(io, o, &error);
+        auto link = Open(io, plan, &error);
         if (!link)
         {
             console::PrintError("\x1b[31mwinserial: " + error + "\x1b[0m\n");
             continue;
         }
-        return RunSession(io, *link, o);
+        RecordHistory(plan);
+        return RunSession(io, *link, plan);
     }
 }
 
@@ -186,6 +221,12 @@ int Run(int argc, wchar_t *argv[])
     }
 
     const Options &o = result.options;
+
+    // First start of 2.x: the 1.x Registry settings become the first recent connection. Not with
+    // WINSERIAL_CONFIG_DIR (tests, portable use), which must not depend on the Registry.
+    if (::GetEnvironmentVariableW(L"WINSERIAL_CONFIG_DIR", nullptr, 0) == 0)
+        config::ImportRegistryHistory(config::HistoryPath());
+
     switch (o.action)
     {
     case winserial::cli::Action::ShowHelp:
@@ -203,10 +244,16 @@ int Run(int argc, wchar_t *argv[])
         return winserial::app::RunCheckRules(o);
     case winserial::cli::Action::TestRules:
         return winserial::app::RunTestRules(o);
+    case winserial::cli::Action::SaveProfile:
+        return winserial::app::RunSaveProfile(o);
+    case winserial::cli::Action::DeleteProfile:
+        return winserial::app::RunDeleteProfile(o);
+    case winserial::cli::Action::ListProfiles:
+        return winserial::app::RunListProfiles();
     case winserial::cli::Action::InitRules:
         return winserial::app::RunInitRules();
     case winserial::cli::Action::Dialog:
-        return RunDialog();
+        return RunDialog(o);
     }
     return kExitError;
 }

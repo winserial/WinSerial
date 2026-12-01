@@ -174,6 +174,7 @@ std::string Bridge::InfoText() const
     for (auto &c : enter)
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return std::string("WinSerial ") + APP_VERSION_FULL + "\r\n" +
+           (options_.profileText.empty() ? std::string() : "Profile: " + options_.profileText + "\r\n") +
            "Port: " + options_.portText + "\r\n" +
            "Settings: " + options_.settingsText + "\r\n" +
            "Enter sends: " + enter + "\r\n" +

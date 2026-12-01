@@ -78,14 +78,15 @@ TEST_CASE("cli: the same value in the port and a flag is fine, different values 
 TEST_CASE("cli: errors", "[cli]")
 {
     CHECK(ParseError({"COM0"}) == "'COM0' is not a port name (COM1 to COM255)");
+    CHECK(ParseError({"com256"}) == "'com256' is not a port name (COM1 to COM255)");
     CHECK(ParseError({"/dev/ttyUSB0"}) == "'/dev/ttyUSB0' is not a port name (COM1 to COM255)");
-    CHECK(ParseError({"ttyUSB0"}) == "'ttyUSB0' is not a port name (COM1 to COM255)");
     CHECK(ParseError({"COM3:fast"}) == "invalid baud rate 'fast'");
     CHECK(ParseError({"COM3:9600:9N1"}) == "invalid frame '9N1' (e.g. 8N1, 7E1, 8N2)");
     CHECK(ParseError({"COM3:9600:8N1:x"}) == "too many ':' parts (expected COM5[:baud[:frame]])");
-    CHECK(ParseError({"COM3", "COM4"}) == "only one port can be given ('COM3' and 'COM4')");
+    CHECK(ParseError({"COM3", "COM4"}) == "only one port or profile can be given ('COM3' and 'COM4')");
     CHECK(ParseError({"--baud"}) == "--baud needs a value, e.g. --baud 115200");
-    CHECK(ParseError({"--baud", "9600"}) == "port settings need a port, e.g. winserial COM5 --baud 115200");
+    CHECK(ParseError({"--baud", "9600"}) ==
+          "port settings need a port or a profile, e.g. winserial COM5 --baud 115200");
     CHECK(ParseError({"--flow", "dtr", "COM3"}) == "--flow needs none, xonxoff or rtscts");
     CHECK(ParseError({"--enter", "x", "COM3"}) == "--enter needs cr, lf or crlf");
     CHECK(ParseError({"--frame", "8N1.5", "COM3"}) == "1.5 stop bits only work with 5 data bits");
@@ -107,4 +108,65 @@ TEST_CASE("cli: test pipe instead of a port", "[cli]")
     CHECK(o.testPipe == "winserial-e2e");
     CHECK(o.port.empty());
     CHECK(ParseError({"--test-pipe", "x", "COM3"}) == "--test-pipe does not take a port");
+}
+
+TEST_CASE("cli: a profile instead of a port", "[cli]")
+{
+    auto o = MustParse({"cb2-console"});
+    CHECK(o.action == Action::Connect);
+    CHECK(o.profileId == "cb2-console");
+    CHECK(o.port.empty());
+    CHECK_FALSE(o.baudGiven);
+
+    o = MustParse({"cb2", "--baud", "9600", "--echo", "--highlight", "default,kernel"});
+    CHECK(o.profileId == "cb2");
+    CHECK(o.baudGiven);
+    CHECK(o.settings.baud == 9600);
+    CHECK(o.echoGiven);
+    CHECK_FALSE(o.frameGiven);
+    CHECK(o.highlightSetsGiven);
+
+    // For end-to-end tests: a profile's settings with the test pipe
+    o = MustParse({"e2e", "--test-pipe", "p"});
+    CHECK(o.profileId == "e2e");
+    CHECK(o.testPipe == "p");
+}
+
+TEST_CASE("cli: given values are marked", "[cli]")
+{
+    auto o = MustParse({"COM3"});
+    CHECK_FALSE(o.baudGiven);
+    CHECK_FALSE(o.frameGiven);
+    o = MustParse({"COM3:9600"});
+    CHECK(o.baudGiven);
+    CHECK_FALSE(o.frameGiven);
+    o = MustParse({"COM3", "--frame", "7E1", "--flow", "rtscts", "--enter", "lf", "--no-highlight"});
+    CHECK(o.frameGiven);
+    CHECK(o.flowGiven);
+    CHECK(o.enterGiven);
+    CHECK(o.highlightGiven);
+    CHECK_FALSE(o.highlight);
+}
+
+TEST_CASE("cli: save, delete and list profiles", "[cli]")
+{
+    auto o = MustParse({"--save", "cb2", "COM3:115200", "--echo", "--name", "CB2 console"});
+    CHECK(o.action == Action::SaveProfile);
+    CHECK(o.profileId == "cb2");
+    CHECK(o.port == "COM3");
+    CHECK(o.name == "CB2 console");
+    CHECK(o.echo);
+
+    CHECK(MustParse({"--delete", "cb2"}).action == Action::DeleteProfile);
+    CHECK(MustParse({"--delete", "cb2"}).profileId == "cb2");
+    CHECK(MustParse({"--list"}).action == Action::ListProfiles);
+
+    CHECK(ParseError({"--save", "cb2"}) == "--save needs a port, e.g. --save cb2 COM5 --baud 115200");
+    CHECK(ParseError({"--save", "cb2", "other"}) == "--save needs a port, e.g. --save cb2 COM5 --baud 115200");
+    CHECK(ParseError({"--save"}) == "--save needs a profile id, e.g. --save cb2-console");
+    CHECK(ParseError({"--save", "cb2", "COM3", "--no-highlight"}) ==
+          "--no-highlight is not saved in a profile (use it when opening the profile)");
+    CHECK(ParseError({"--name", "x", "COM3"}) == "--name is used with --save");
+    CHECK(ParseError({"--delete", "cb2", "COM3"}) == "this option does not take a port or port settings");
+    CHECK(ParseError({"--list", "--save", "x", "COM3"}).rfind("use only one of", 0) == 0);
 }

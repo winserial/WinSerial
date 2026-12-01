@@ -40,6 +40,7 @@ class RulesSource;
 struct SessionOptions
 {
     std::string portText;     // "COM6 (Prolific USB-to-Serial Comm Port)", shown by Ctrl+] i
+    std::string profileText;  // "cb2 (CB2 console)", empty without a profile
     std::string settingsText; // "115200 8N1"
     bool echo = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
