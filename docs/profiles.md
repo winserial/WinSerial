@@ -57,9 +57,13 @@ renamed), one tab after the other.
 ## history.json
 
 Every port that opens is moved to the top of the recent list with its settings, so the same
-settings can be used again (the picker in the next milestone shows this list). Entries opened
+settings can be used again: the picker's Recent section, and a port opened from the picker's
+Ports section uses the settings it had the last time it was opened. Entries opened
 through a profile are kept apart from the same port opened directly.
 
 On the first start of WinSerial 2.x, the settings WinSerial 1.x kept in the Registry
 (`HKCU\SOFTWARE\WinSerial`) become the first recent entry. The Registry key is not changed or
-deleted, and the settings dialog still uses it.
+deleted.
+
+Profiles can also be created and edited in the picker (`winserial`, then Ctrl+N / Ctrl+E /
+Ctrl+S) with the profile dialog, which checks the settings before saving.

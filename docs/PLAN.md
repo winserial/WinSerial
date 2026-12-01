@@ -515,9 +515,33 @@ Two PRs, like WinSSH's M4.
       pipe, `expect-file` on profiles.json) and `no-profile`. On the CB2 E13F8: a profile for COM3
       opened, `basic-shell` steps passed, history recorded with the profile id. `docs/profiles.md`.
 
-**PR 2 — picker and dialog:**
+**PR 2 — picker and dialog (done):**
 
-- [ ] TUI picker with Profiles / Ports / Recent; quick open; new Win32 profile dialog; `--dialog` (D10).
+- [x] TUI picker (`picker/PickerModel`, `PickerView`, `PickerLoop` from WinSSH) with a **Ports**
+      section: driver name and USB id per port, refreshed every second while the picker is open
+      (hot plug); profiles and recent entries whose port is not plugged in are dimmed. Keys as in
+      WinSSH: type to filter (any word, incl. USB ids), Enter opens, `Ctrl+N` new (pre-filled from
+      the selected port), `Ctrl+E`/`F2` edit, `Ctrl+S` save a port or recent entry as a profile,
+      `Delete` with confirmation, Esc clears the filter then quits. Quick open: `COM5:9600[:7E1]`
+      + Enter, or a port that matches nothing (D9).
+- [x] Enter on a port uses the settings it had the last time it was opened without a profile
+      (history), else 115200 8N1.
+- [x] Win32 profile dialog (`picker/ProfileDialog`, `ProfileForm`): Name, Profile ID (follows the
+      name), Port (driver names, editable, refreshed on `WM_DEVICECHANGE`), Baud rate, Data bits
+      (5-8), Parity, Stop bits, Flow control, Enter sends, Local echo, Highlight sets; validation in
+      the dialog (fixes B6); Connect / Save / Save & Connect / Cancel; placement and focus as in WinSSH.
+- [x] `--dialog` (D10): the new-profile dialog first, filled with the last connection; Cancel quits.
+- [x] The 1.x settings dialog (`ui/Dialogs`, `IDD_SETTING_DIALOG`) and `config/RegistrySettings` are
+      gone; `config/Migration` reads the 1.x values itself. With them the last files with
+      upstream (Apache-2.0) code are gone (9.1): every source file is MIT now.
+- [x] `app/Session` (open, history, run) shared by the command line, the picker and the dialog.
+- [x] Tests: 127 CTest tests (picker model and view, form, CLI); e2e `picker` (filter, no match,
+      delete with confirm/cancel, open a profile), `picker-quick` (quick open, type-ahead keys reach
+      the session), `picker-quit` (hidden `--picker` flag + `--test-pipe` for CI). On the PC with the
+      CB2: picker shows COM3 (FTDI, serial DK0ICFCN), COM6, two Bluetooth ports; opening the CB2
+      profile from the picker opened COM3 and recorded history (the CB2 console was at its login
+      prompt, so the shell steps did not run).
+- [ ] Manual: the dialog (layout, Tab order, mnemonics, validation, focus back to the terminal).
 - **Done when:** new tab → pick or create a profile → connected, keyboard only.
 
 ### M4 — Windows Terminal + installer

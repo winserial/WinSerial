@@ -21,7 +21,7 @@ A tool for connecting to a serial port for Windows, which can be integrated as a
 * **On-the-Fly Hotkeys**: Quickly manage your active session using convenient shortcuts (press `Ctrl + ]`, then `e` for local echo, `i` for port info, or `h` for the help menu).
 * **Command Line**: Open a port directly, e.g. `winserial COM5:115200`, and list the ports with their names and USB ids.
 * **High Performance & Stability**: Built with C++ and utilizes the `boost::asio` library for reliable, asynchronous serial port communication.
-* **Smart Configuration Management**: Automatically saves your serial port settings (Baud Rate, Stop Bits, Word Length, etc.) to the Windows Registry, remembering your preferences for the next session.
+* **Profiles and a Port Picker**: Save each device's port and settings as a profile; pick a profile, a plugged-in port (with its driver name and USB id) or a recent connection from a keyboard-driven list that updates when adapters are plugged in.
 * **Easy Installation**: Available as a portable application or a fully automated installer (`WinSerial-setup-x.x.x.exe`) that configures your system `PATH` and adds the WinSerial profile directly to your Windows Terminal settings.
 
 ![WinSerial-Demo](assets/screenshots/WinSerial-Demo.gif)
@@ -46,7 +46,8 @@ Choose one of the following installation methods that best suits your needs:
 ### Command line
 
 ```text
-winserial                               Choose a port and settings in a dialog
+winserial                               Choose a profile, a port or a recent connection
+winserial --dialog                      Start with the profile dialog (as WinSerial 1.x)
 winserial [options] COM5[:baud[:frame]] Open a port, e.g. COM5, COM5:115200, COM5:9600:7E1
 winserial [options] <profile>           Open a saved profile; options override its values
 
@@ -84,19 +85,49 @@ Profiles are kept in `%APPDATA%\WinSerial\profiles.json`, recent connections in 
 next to it. On the first start, the settings WinSerial 1.x saved in the Registry become the first
 recent connection. See [docs/profiles.md](docs/profiles.md).
 
-### Connecting with the dialog
+### The picker
 
-When launching WinSerial without a port (either standalone or via Windows Terminal), a configuration dialog prompts you to set up the connection parameters:
+Run `winserial` with no port (or open the **WinSerial** tab in Windows Terminal) to choose what to open:
 
-![WinSerial Settings](assets/screenshots/WinSerial-Settings.png)
+```text
+ WinSerial — select a port                                                    Filter: _
 
-* **Port:** Select the target COM port from the dropdown menu.
-* **Baud Rate:** Choose the communication speed (e.g., `9600`, `115200`).
-* **Data Bits, Stop Bits, Parity, Flow Control:** Configure these settings based on your target device's specifications.
-* **Echo Mode:** Toggle local echo `On` or `Off`.
-* **Highlight:** Enable or disable automatic keyword color highlighting (e.g., green for successes, red for errors).
+  PROFILES
+  > CB2 console   COM3  115200 8N1                  [default,kernel]
+    modem         COM9  9600 8N1                    not plugged in
+  PORTS
+    COM3          USB Serial Port                   USB 0403:6015 DK0ICFCN
+    COM6          Prolific USB-to-Serial Comm Port  USB 067B:2303
+  RECENT
+    COM6          57600 8N1  2026-12-01T10:00:00Z
 
-Click **OK** to establish the connection and launch the terminal session.
+ ↑/↓ move  Enter open  type to filter  Ctrl+N new  Ctrl+E edit  Ctrl+S save as profile  Del delete  Esc quit
+```
+
+- **Enter** opens the selection: a profile with its settings, a port with the settings it had the
+  last time it was opened (115200 8N1 the first time), or a recent connection as it was.
+- **Type to filter** by any word (name, port, driver name, USB id). Type a port such as
+  `COM5:9600:7E1` and press Enter to open it directly. The first **Esc** clears the filter, the
+  second quits.
+- The port list updates by itself when a USB adapter is plugged in or removed; profiles whose
+  port is not plugged in are dimmed.
+- **Ctrl+N** (new, pre-filled from the selected port), **Ctrl+E** / **F2** (edit a profile) and
+  **Ctrl+S** (save the selected port or recent connection as a profile) open the profile dialog:
+
+| Field | |
+|---|---|
+| Name, Profile ID | The ID follows the name until you change it: `winserial <ID>` opens the profile |
+| Port | Choose from the list (driver names) or type, e.g. `COM5` |
+| Baud rate, Data bits, Parity, Stop bits, Flow control | Checked in the dialog (e.g. 1.5 stop bits need 5 data bits) |
+| Enter sends, Local echo | What Enter sends (CR, LF, CR LF); line mode for devices that do not echo |
+| Highlight sets | Rule sets from `highlight.json`, e.g. `default,kernel` |
+
+  **Connect** opens without saving, **Save** goes back to the picker, **Save & Connect** (Enter)
+  does both.
+- **Delete** removes a profile (asks first).
+
+`winserial --dialog` starts with the profile dialog, filled with the last connection, as
+WinSerial 1.x started with its settings dialog; Cancel there quits.
 
 ### Hotkeys
 
@@ -112,7 +143,7 @@ both show the info):
 | `x` | Close the port and exit |
 | `Ctrl+]` | Send `Ctrl+]` to the device |
 
-Toggles last for the session; the dialog's settings stay as they were saved.
+Toggles last for the session; saved profiles are not changed.
 
 > **Note:** WinSerial 1.x used `Ctrl+A` instead of `Ctrl+]`.
 
@@ -210,15 +241,15 @@ Scripts in `tests\e2e\device` need a real Linux serial console:
 ```text
 src/
   main.cpp          entry point
-  app/              session (port <-> console bridge, Ctrl+] commands), open plan, profile and rules commands
+  app/              session (port <-> console bridge, Ctrl+] commands), picker flow, open plan, commands
   cli/              command-line parsing
-  config/           profiles.json, history.json, highlight.json, dialog settings in the Registry (HKCU\SOFTWARE\WinSerial)
+  config/           profiles.json, history.json, highlight.json, import of the 1.x Registry settings
   console/          console modes, raw input thread, UTF-8 safe output
   highlight/        VT scanner, PCRE2 rule engine, highlighter
   serial/           port or test pipe, line settings, port list, local echo (line mode)
-  ui/               settings dialog
+  picker/           picker (TUI) and the Win32 profile dialog
   util/             UTF-8 helpers, folders
-  resources/        icon, dialog, version info, application manifest
+  resources/        icon, profile dialog, version info, application manifest
 tests/              Catch2 unit tests and PowerShell checks (run with CTest)
 tests/e2e/          end-to-end scripts: WinSerial against a fake device on a named pipe
 tools/conpty-run/   test driver: runs WinSerial in a pseudo console and checks its output
