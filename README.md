@@ -48,6 +48,7 @@ Choose one of the following installation methods that best suits your needs:
 ```text
 winserial                               Choose a port and settings in a dialog
 winserial [options] COM5[:baud[:frame]] Open a port, e.g. COM5, COM5:115200, COM5:9600:7E1
+winserial [options] <profile>           Open a saved profile; options override its values
 
   -b, --baud <n>          Baud rate (default 115200)
   --frame <8N1>           Data bits (5-8), parity (N, O, E, M, S), stop bits (1, 1.5, 2); default 8N1
@@ -67,8 +68,21 @@ COM3    USB Serial Port   USB 0403:6015 serial DK0ICFCN
 COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
 ```
 
-Exit codes: `0` after `Ctrl+]` `x`, `2` for a wrong command line, `255` when the port cannot be
-opened or is lost (e.g. the USB adapter was unplugged).
+Exit codes: `0` after `Ctrl+]` `x`, `2` for a wrong command line or an unknown profile, `255`
+when the port cannot be opened or is lost (e.g. the USB adapter was unplugged).
+
+### Profiles
+
+```powershell
+winserial --save cb2 COM3 --baud 115200 --name "CB2 console"   # save a port and its settings
+winserial cb2                                                   # open it
+winserial --list                                                # profiles and recent connections
+winserial --delete cb2
+```
+
+Profiles are kept in `%APPDATA%\WinSerial\profiles.json`, recent connections in `history.json`
+next to it. On the first start, the settings WinSerial 1.x saved in the Registry become the first
+recent connection. See [docs/profiles.md](docs/profiles.md).
 
 ### Connecting with the dialog
 
@@ -196,9 +210,9 @@ Scripts in `tests\e2e\device` need a real Linux serial console:
 ```text
 src/
   main.cpp          entry point
-  app/              session (port <-> console bridge, Ctrl+] commands), banner
+  app/              session (port <-> console bridge, Ctrl+] commands), open plan, profile and rules commands
   cli/              command-line parsing
-  config/           highlight.json, dialog settings in the Registry (HKCU\SOFTWARE\WinSerial)
+  config/           profiles.json, history.json, highlight.json, dialog settings in the Registry (HKCU\SOFTWARE\WinSerial)
   console/          console modes, raw input thread, UTF-8 safe output
   highlight/        VT scanner, PCRE2 rule engine, highlighter
   serial/           port or test pipe, line settings, port list, local echo (line mode)

@@ -489,7 +489,33 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
 
 ### M3 — Profiles, history, picker, dialog
 
-- [ ] `profiles.json` / `history.json`, Registry import, `--save` / `--delete` / `--list`.
+Two PRs, like WinSSH's M4.
+
+**PR 1 — storage and command line (done):**
+
+- [x] `config/Profiles` from WinSSH with serial fields (section 5.2: `port`, `baud`, `dataBits`,
+      `parity`, `stopBits`, `flowControl`, `localEcho`, `enter`, `highlight`); comments, located
+      errors, case-insensitive ids, unknown fields kept (so `match`, `dtr`, `wtTab` ... can come
+      later), atomic writes, `SettingsLock` around read-modify-write. Profile ids cannot look like
+      a port (`COM` + digit).
+- [x] `history.json`: port, baud, frame, flow control, local echo, profile id, time; recorded when
+      the port opens (not for the test pipe); a profile entry is separate from the same port opened
+      directly. Up to 20 entries.
+- [x] Registry import (`config/Migration`, 5.4): when `history.json` does not exist, the 1.x values
+      become the first entry; invalid 1.x data bits fall back to 8N1. Skipped when
+      `WINSERIAL_CONFIG_DIR` is set (tests must not read the user's Registry). The dialog still
+      uses the Registry until PR 2.
+- [x] CLI: `winserial <profile>` (options override its values for the session), `--save <id> COM5
+      [options] [--name]` (updates only what is given), `--delete`, `--list`; `app/OpenPlan`
+      (command line over profile over defaults) and `app/ProfileCommands`. Unknown profile: exit 2.
+      Banner and title show the profile name; `Ctrl+] i` shows the profile.
+- [x] Tests: 109 CTest tests (profiles, history, plan, migration with a test Registry key, CLI);
+      e2e `profile-session` (`#! before: --save ...` in `run.ps1`, profile settings over the test
+      pipe, `expect-file` on profiles.json) and `no-profile`. On the CB2 E13F8: a profile for COM3
+      opened, `basic-shell` steps passed, history recorded with the profile id. `docs/profiles.md`.
+
+**PR 2 — picker and dialog:**
+
 - [ ] TUI picker with Profiles / Ports / Recent; quick open; new Win32 profile dialog; `--dialog` (D10).
 - **Done when:** new tab → pick or create a profile → connected, keyboard only.
 
