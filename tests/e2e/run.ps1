@@ -10,6 +10,8 @@
 #   #! device: -NoEcho                      fake-device.ps1 options
 #   #! no-device                            do not start the fake device
 #   #! config: tests\e2e\rules\custom.json  copied as highlight.json into the test's settings folder
+#   #! before: --save e2e COM9 --echo       run WinSerial with these arguments first (must succeed);
+#                                           may be repeated
 # WinSerial uses its own settings folder per script (WINSERIAL_CONFIG_DIR = build\e2e\<name>-config,
 # emptied first), so your own highlight.json never affects a test; scripts can use ${CONFIG}.
 # CTest runs every script in tests\e2e (tests\CMakeLists.txt).
@@ -51,8 +53,10 @@ Set-Content -Path $scriptPath -Value $scriptText -Encoding utf8NoBOM -NoNewline
 
 $exeArgs = @()
 $deviceArgs = @()
+$before = @()
 $useDevice = $true
 foreach ($l in ($scriptText -split "`r?`n")) {
+    if ($l -match '^#!\s*before:\s*(.*)$') { $before += , @($Matches[1] -split '\s+' | Where-Object { $_ }) }
     if ($l -match '^#!\s*args:\s*(.*)$') { $exeArgs = @($Matches[1].Replace('${PIPE}', $pipe) -split '\s+' | Where-Object { $_ }) }
     elseif ($l -match '^#!\s*device:\s*(.*)$') { $deviceArgs = @($Matches[1] -split '\s+' | Where-Object { $_ }) }
     elseif ($l -match '^#!\s*no-device') { $useDevice = $false }
@@ -61,6 +65,18 @@ foreach ($l in ($scriptText -split "`r?`n")) {
 if ($Port) {
     $useDevice = $false
     $exeArgs = @($Port) + $exeArgs
+}
+
+$oldConfig = $env:WINSERIAL_CONFIG_DIR
+$env:WINSERIAL_CONFIG_DIR = $configDir
+try {
+    foreach ($b in $before) {
+        & $exe @b | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "winserial $($b -join ' ') failed ($LASTEXITCODE)" }
+    }
+}
+finally {
+    $env:WINSERIAL_CONFIG_DIR = $oldConfig
 }
 
 $device = $null

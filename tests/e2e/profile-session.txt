@@ -1,0 +1,29 @@
+#! before: --save e2e COM9:57600:7E1 --echo --enter crlf --highlight default,kernel --name E2E-device
+#! before: --save other COM8
+#! before: --delete other
+#! args: e2e --test-pipe ${PIPE}
+#! device: -NoEcho
+# A saved profile: its settings are used (local echo, CR LF, rule sets); the test pipe stands in
+# for its port. --save / --delete write profiles.json.
+expect-file ${CONFIG}/profiles.json "id": "e2e"
+expect-file ${CONFIG}/profiles.json "name": "E2E-device"
+expect-file ${CONFIG}/profiles.json "baud": 57600
+expect-file ${CONFIG}/profiles.json "localEcho": true
+reject-file ${CONFIG}/profiles.json "other"
+
+expect E2E-device (pipe:
+expect fake device ready
+
+# Local echo and CR LF from the profile
+send hel\x7flo\r
+expect unknown: helo
+send eol\r
+expect eol: crlf
+
+send \x1di
+expect Profile: e2e (E2E-device)
+expect Local echo: on
+expect sets: default,kernel
+
+send \x1dx
+exit 0
