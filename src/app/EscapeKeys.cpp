@@ -53,8 +53,7 @@ std::string EscapeKeys::HelpText()
            "  e  toggle local echo (line mode: edit a line, send it with Enter)\r\n"
            "  i  port and session info\r\n"
            "  x  close the port and exit\r\n"
-           "  Ctrl+]  send Ctrl+] to the device\r\n"
-           "Ctrl+A and Ctrl+C go to the device.\r\n";
+           "  Ctrl+]  send Ctrl+] to the device\r\n";
 }
 
 } // namespace winserial::app

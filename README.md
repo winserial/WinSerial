@@ -97,7 +97,6 @@ both show the info):
 | `x` | Close the port and exit |
 | `Ctrl+]` | Send `Ctrl+]` to the device |
 
-`Ctrl+A` (the command key of WinSerial 1.x) and `Ctrl+C` go to the device, like any other key.
 Toggles last for the session; the dialog's settings stay as they were saved.
 
 ### Highlight Keywords
