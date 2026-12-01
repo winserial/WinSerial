@@ -18,7 +18,8 @@ A tool for connecting to a serial port for Windows, which can be integrated as a
   * **Red**: Errors and warnings (e.g., `error`, `failed`, `shutdown`).
   * **Green**: Success and operational statuses (e.g., `enabled`, `connected`, `ok`).
   * **Yellow/Cyan/Magenta**: Network identifiers (IPs, MAC addresses) and system configuration terms.
-* **On-the-Fly Hotkeys**: Quickly manage your active session using convenient shortcuts (press `Ctrl + A` to enter command mode, then press `Ctrl + E` for echo mode, or `Ctrl + H` for the help menu).
+* **On-the-Fly Hotkeys**: Quickly manage your active session using convenient shortcuts (press `Ctrl + ]`, then `e` for local echo, `i` for port info, or `h` for the help menu).
+* **Command Line**: Open a port directly, e.g. `winserial COM5:115200`, and list the ports with their names and USB ids.
 * **High Performance & Stability**: Built with C++ and utilizes the `boost::asio` library for reliable, asynchronous serial port communication.
 * **Smart Configuration Management**: Automatically saves your serial port settings (Baud Rate, Stop Bits, Word Length, etc.) to the Windows Registry, remembering your preferences for the next session.
 * **Easy Installation**: Available as a portable application or a fully automated installer (`WinSerial-setup-x.x.x.exe`) that configures your system `PATH` and adds the WinSerial profile directly to your Windows Terminal settings.
@@ -42,9 +43,35 @@ Choose one of the following installation methods that best suits your needs:
 1. Download the latest portable package (`WinSerial-portable-x.x.x.zip`) from the [Releases](https://github.com/winserial/WinSerial/releases) page.
 2. Extract the archive and run `WinSerial.exe`.
 
-### Connecting to a Serial Port
+### Command line
 
-When launching WinSerial (either standalone or via Windows Terminal), a configuration dialog prompts you to set up the connection parameters:
+```text
+winserial                               Choose a port and settings in a dialog
+winserial [options] COM5[:baud[:frame]] Open a port, e.g. COM5, COM5:115200, COM5:9600:7E1
+
+  -b, --baud <n>          Baud rate (default 115200)
+  --frame <8N1>           Data bits (5-8), parity (N, O, E, M, S), stop bits (1, 1.5, 2); default 8N1
+  --flow <mode>           Flow control: none (default), xonxoff, rtscts
+  --echo                  Local echo: edit a line locally, send it with Enter; --no-echo
+  --enter <cr|lf|crlf>    What the Enter key sends (default cr)
+  --no-highlight          Turn off keyword highlighting
+  --list-ports            List the COM ports with their names and USB ids
+  -V, --version           Show version
+  -h, --help              Show this help
+```
+
+```text
+> winserial --list-ports
+COM3    USB Serial Port   USB 0403:6015 serial DK0ICFCN
+COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
+```
+
+Exit codes: `0` after `Ctrl+]` `x`, `2` for a wrong command line, `255` when the port cannot be
+opened or is lost (e.g. the USB adapter was unplugged).
+
+### Connecting with the dialog
+
+When launching WinSerial without a port (either standalone or via Windows Terminal), a configuration dialog prompts you to set up the connection parameters:
 
 ![WinSerial Settings](assets/screenshots/WinSerial-Settings.png)
 
@@ -58,15 +85,20 @@ Click **OK** to establish the connection and launch the terminal session.
 
 ### Hotkeys
 
-WinSerial features built-in hotkeys for on-the-fly configurations during an active session.
+Press `Ctrl+]`, then one of these keys, with or without `Ctrl` (`Ctrl+]` `i` and `Ctrl+]` `Ctrl+I`
+both show the info):
 
-**Note:** You must press `Ctrl+A` first to enter **Command Mode**, followed by one of the action keys below:
+| Key | Action |
+|---|---|
+| `h` or `?` | Help |
+| `f` | Toggle keyword highlighting |
+| `e` | Toggle local echo (line mode: edit a line locally, send it with Enter) |
+| `i` | Port and session info (port name, settings, bytes received and sent) |
+| `x` | Close the port and exit |
+| `Ctrl+]` | Send `Ctrl+]` to the device |
 
-* `Ctrl+A, Ctrl+F`: Toggle automatic Keyword Highlighting (`On` / `Off`).
-* `Ctrl+A, Ctrl+E`: Toggle local Echo mode (`On` / `Off`).
-* `Ctrl+A, Ctrl+I`: Display application version and information dialog.
-* `Ctrl+A, Ctrl+H`: Display the help menu.
-* `Ctrl+A, Ctrl+X`: Safely disconnect and exit the application.
+`Ctrl+A` (the command key of WinSerial 1.x) and `Ctrl+C` go to the device, like any other key.
+Toggles last for the session; the dialog's settings stay as they were saved.
 
 ### Highlight Keywords
 
@@ -132,18 +164,34 @@ cmake --build --preset release
 
 `WINSERIAL_VERSION` is a CMake cache variable: reconfigure with `"-DWINSERIAL_VERSION=0.0.0-dev"` afterwards.
 
+### End-to-end tests
+
+`ctest` also runs the scripts in `tests\e2e`: each starts a fake device (`fake-device.ps1`) on a
+named pipe and drives WinSerial (`--test-pipe`) in a pseudo console, so no serial port is needed.
+Scripts in `tests\e2e\device` need a real Linux serial console:
+
+```powershell
+.\tests\e2e\run.ps1 -Script tests\e2e\basic-session.txt
+.\tests\e2e\run.ps1 -Script tests\e2e\device\basic-shell.txt -Port COM3
+```
+
 ### Layout
 
 ```text
 src/
   main.cpp          entry point
-  app/              session (serial port <-> console, hotkeys), help texts
-  config/           settings in the Registry (HKCU\SOFTWARE\WinSerial)
+  app/              session (port <-> console bridge, Ctrl+] commands), banner
+  cli/              command-line parsing
+  config/           dialog settings in the Registry (HKCU\SOFTWARE\WinSerial)
+  console/          console modes, raw input thread, UTF-8 safe output
   highlight/        keyword highlighting
-  serial/           port settings, port list
-  ui/               settings and About dialogs
-  resources/        icon, dialogs, version info, application manifest
+  serial/           port or test pipe, line settings, port list, local echo (line mode)
+  ui/               settings dialog
+  util/             UTF-8 helpers
+  resources/        icon, dialog, version info, application manifest
 tests/              Catch2 unit tests and PowerShell checks (run with CTest)
+tests/e2e/          end-to-end scripts: WinSerial against a fake device on a named pipe
+tools/conpty-run/   test driver: runs WinSerial in a pseudo console and checks its output
 cmake/              Version.h template
 installer/          Inno Setup script
 scripts/            packaging, release tagging, Windows Terminal profile scripts
