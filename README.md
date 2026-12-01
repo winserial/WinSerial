@@ -99,6 +99,8 @@ both show the info):
 
 Toggles last for the session; the dialog's settings stay as they were saved.
 
+> **Note:** WinSerial 1.x used `Ctrl+A` instead of `Ctrl+]`.
+
 ### Highlight Keywords
 
 WinSerial features an **Auto Keyword Highlighting** system that intelligently scans the incoming serial data stream and colorizes specific keywords on the fly. This helps you quickly identify critical system states, network parameters, and potential errors without manually parsing walls of text.
