@@ -412,12 +412,23 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
 
 ### M0 — Skeleton, build, CI (no behavior change)
 
-- [ ] Layout `src/ cmake/ installer/ scripts/ tests/ docs/`; `CMakePresets.json`; `x64-windows-static`,
-      static CRT; manifest; VERSIONINFO from the version; `/W4 /permissive- /utf-8`.
-- [ ] Split `WinSerial.cpp` into modules **without changing behavior** (port, dialog, highlight as today)
-      so the diff is reviewable; `winserial_core` + exe.
-- [ ] Catch2 + first tests; `ci.yml` (PR + develop + main), `tag.ps1`, `tag.yml`, `release.yml`;
-      remove the auto-bump job.
+- [x] Layout `src/ cmake/ installer/ scripts/ tests/ docs/`; `CMakePresets.json`; `x64-windows-static`,
+      static CRT (exe imports only system DLLs); manifest; VERSIONINFO from the version;
+      `/W4 /permissive- /utf-8` (no warnings).
+- [x] Split `WinSerial.cpp` into modules **without changing behavior**: `app/Session` (both stream
+      directions as one class instead of a template with globals), `app/Help`, `config/RegistrySettings`,
+      `highlight/Colorize`, `serial/Port`, `serial/PortList`, `ui/Dialogs`, `main.cpp`;
+      `winserial_core` + exe. `.rc` converted from UTF-16 to UTF-8. Only addition: `--version` / `-V`
+      (CI smoke test and `package.ps1` need it; 1.x ignored arguments).
+- [x] Catch2 + first tests (Colorize, Help/version, PortList, Registry settings with a test key);
+      PowerShell checks via CTest: tag rules, scripts parse, SPDX line in every source file (9.1).
+- [x] `ci.yml` (PR + develop + main), `tag.ps1`, `tag.yml`, `release.yml`, `package.ps1` from WinSSH;
+      auto-bump job removed; version no longer in `CMakeLists.txt` / `vcpkg.json` / `.iss`.
+- [x] License (9.1), new icon, `winserial/WinSerial` links (9.2). Installer moved to `installer/`,
+      still per-machine (M4), ships both license texts.
+- [x] Tested locally: 14 CTest tests pass; `package.ps1 -Version 2.0.0-rc0` built the zip, the
+      installer and `SHA256SUMS.txt`.
+- [ ] Manual check with a real port (dialog, session, Ctrl+A keys, echo mode), CI on the PR.
 - **Done when:** CI green on a PR; the exe behaves exactly like 1.7.2; runs on a clean PC without VC++ redist.
 
 ### M1 — Core session
