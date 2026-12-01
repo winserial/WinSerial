@@ -466,8 +466,25 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
 
 ### M2 — Highlighting
 
-- [ ] VtScanner, Rules, Highlighter (PCRE2) with baud-based flush; `--no-highlight`; `Ctrl+] f`.
-- [ ] `highlight.json`, hot reload, `--init-rules` / `--check-rules` / `--test-rules`, `docs/highlight-rules.md`.
+- [x] VtScanner, Rules, Highlighter (PCRE2), `HighlightConfig`, `JsonFile`, `RulesSource`,
+      `RulesCommands`, `util/Paths` copied from WinSSH (fixes B2, B3). The 1.x `ColorizeString` /
+      `LineColorizer` are gone; the built-in `default` set has the same keywords and colors.
+- [x] Flush delay by baud rate (`app::FlushDelay`): 16 character times, **at least 20 ms** (not
+      WinSSH's 10 ms: USB adapters send partial packets on a timer, FTDI's latency timer is 16 ms),
+      at most 200 ms; 10 ms for the test pipe.
+- [x] The highlighter always exists: `--no-highlight` starts it switched off and `Ctrl+] f` turns it
+      on (WinSSH says "not available" there). `Ctrl+] i` shows the sets and "paused: full-screen app".
+- [x] `highlight.json` in `%APPDATA%\WinSerial` (`WINSERIAL_CONFIG_DIR`), reloaded every second;
+      `--highlight a,b` (also with the dialog), `--init-rules` (starter file with `default`, `kernel`
+      for U-Boot / kernel boot logs, `journal`), `--check-rules`, `--test-rules`;
+      `docs/highlight-rules.md`.
+- [x] Tests: 95 CTest tests. New e2e scripts: `highlight` (keyword split 5 ms apart, device colors,
+      alternate screen), `custom-rules` (file `default` replaces built-ins, reload), `no-highlight`
+      (`Ctrl+] f` on). `run.ps1`: per-script settings folder, `#! config:`, `${CONFIG}`.
+- [x] On the CB2 E13F8 (COM3): `tests/e2e/device/highlight-shell.txt` (keyword inside the device's
+      colors, alternate screen, highlighting back after it) and `basic-shell.txt` pass.
+      Found: GNU less on the CB2 serial console does not switch to the alternate screen (TERM has
+      no `smcup`), so its text is highlighted; that is expected, not a bug.
 - **Done when:** CB2 console colors kept; `vi`/`less` not broken; keywords split across reads still colored.
 
 ### M3 — Profiles, history, picker, dialog
