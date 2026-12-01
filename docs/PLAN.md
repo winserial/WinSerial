@@ -428,7 +428,9 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
       still per-machine (M4), ships both license texts.
 - [x] Tested locally: 14 CTest tests pass; `package.ps1 -Version 2.0.0-rc0` built the zip, the
       installer and `SHA256SUMS.txt`.
-- [ ] Manual check with a real port (dialog, session, Ctrl+A keys, echo mode), CI on the PR.
+- [x] Manual check (2026-12-01) on the CB2 E13F8 debug UART, 115200 baud: dialog, session
+      (`ls`, `lsblk`, `ifconfig` with highlighting), all `Ctrl+A` keys, several restarts.
+- [ ] CI on the PR.
 - **Done when:** CI green on a PR; the exe behaves exactly like 1.7.2; runs on a clean PC without VC++ redist.
 
 ### M1 — Core session
