@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Derived from SerialPortForWindowsTerminal by Zhou-zhi-peng
 // (https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal), with changes by wjdready.
-// Modified by winserial: moved out of WinSerial.cpp; keyword highlighting and echo mode fields,
-// About dialog.
+// Modified by winserial: moved out of WinSerial.cpp; keyword highlighting and echo mode fields;
+// port names from the driver, data bits 5-8 only, baud rates up to 921600.
 #include "ui/Dialogs.h"
 
 #include "config/RegistrySettings.h"
 #include "resources/resource.h"
 #include "serial/PortList.h"
+#include "util/Utf8.h"
 
 #include <windowsx.h>
 
@@ -24,10 +25,10 @@ void UpdatePortControl(HWND hDlg)
 {
     auto hWndPort = GetDlgItem(hDlg, IDC_COMBO_PORT);
     ComboBox_ResetContent(hWndPort);
-    for (const auto &port : serial::GetAllPorts())
+    for (const auto &port : serial::ListPorts())
     {
-        auto index = ComboBox_AddString(hWndPort, port.first.c_str());
-        ComboBox_SetItemData(hWndPort, index, port.second);
+        auto index = ComboBox_AddString(hWndPort, util::Utf8ToWide(serial::DisplayName(port)).c_str());
+        ComboBox_SetItemData(hWndPort, index, port.number);
     }
 }
 
@@ -63,12 +64,14 @@ void InitSettingsDialog(HWND hDlg)
 
     auto hWndBaudRate = GetDlgItem(hDlg, IDC_COMBO_SPEED);
     AddStrings(hWndBaudRate, {L"50", L"75", L"100", L"105", L"300", L"600", L"1200", L"2400", L"4800", L"9600",
-                              L"19200", L"38400", L"57600", L"115200", L"128000", L"256000"});
+                              L"19200", L"38400", L"57600", L"115200", L"128000", L"230400", L"256000",
+                              L"460800", L"921600"});
     ComboBox_SetText(hWndBaudRate, std::to_wstring(cfg.BaudRate).c_str());
 
+    // Windows accepts 5 to 8 data bits (1.x also offered 4, 9 and 10).
     auto hWndWordLength = GetDlgItem(hDlg, IDC_COMBO_WORD);
-    AddStrings(hWndWordLength, {L"4", L"5", L"6", L"7", L"8", L"9", L"10"});
-    ComboBox_SetCurSel(hWndWordLength, static_cast<int>(cfg.WordLength - 4));
+    AddStrings(hWndWordLength, {L"5", L"6", L"7", L"8"});
+    ComboBox_SetCurSel(hWndWordLength, static_cast<int>(cfg.WordLength) - 5);
 
     auto hWndStopBit = GetDlgItem(hDlg, IDC_COMBO_STOP);
     AddStrings(hWndStopBit, {L"1", L"1.5", L"2"});
@@ -110,7 +113,7 @@ void SaveSettingsDialog(HWND hDlg)
     }
     ComboBox_GetText(GetDlgItem(hDlg, IDC_COMBO_SPEED), txtBuffer, 32);
     cfg.BaudRate = std::wcstoul(txtBuffer, nullptr, 10);
-    cfg.WordLength = ComboBox_GetCurSel(GetDlgItem(hDlg, IDC_COMBO_WORD)) + 4;
+    cfg.WordLength = ComboBox_GetCurSel(GetDlgItem(hDlg, IDC_COMBO_WORD)) + 5;
     cfg.StopBit = ComboBox_GetCurSel(GetDlgItem(hDlg, IDC_COMBO_STOP));
     cfg.Parity = ComboBox_GetCurSel(GetDlgItem(hDlg, IDC_COMBO_PARITY));
     cfg.FlowControl = ComboBox_GetCurSel(GetDlgItem(hDlg, IDC_COMBO_FLOW_CONTROL));
@@ -143,24 +146,6 @@ INT_PTR CALLBACK SettingsProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM)
     return FALSE;
 }
 
-INT_PTR CALLBACK AboutProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM)
-{
-    switch (message)
-    {
-    case WM_INITDIALOG:
-        CenterParentWindow(hDlg);
-        return TRUE;
-    case WM_COMMAND:
-        if (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL)
-        {
-            EndDialog(hDlg, LOWORD(wParam));
-            return TRUE;
-        }
-        break;
-    }
-    return FALSE;
-}
-
 } // namespace
 
 void CenterParentWindow(HWND hWnd)
@@ -182,11 +167,6 @@ bool ShowSettingsDialog(HWND parent)
 {
     return DialogBoxParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_SETTING_DIALOG), parent, SettingsProc, 1) ==
            IDOK;
-}
-
-void ShowAboutDialog(HWND parent)
-{
-    DialogBoxW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_ABOUTBOX), parent, AboutProc);
 }
 
 } // namespace winserial::ui

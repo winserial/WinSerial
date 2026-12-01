@@ -7,7 +7,6 @@
 #pragma once
 
 #define IDS_APP_TITLE 102
-#define IDD_ABOUTBOX 103
 #define IDI_WINSERIAL 107
 #define IDC_WINSERIAL 109
 

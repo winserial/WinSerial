@@ -25,4 +25,43 @@ std::string ColorizeString(const std::string &input)
     return output;
 }
 
+std::string LineColorizer::Emit()
+{
+    std::string out = ColorizeString(line_);
+    line_.clear();
+    return out;
+}
+
+std::string LineColorizer::Process(std::string_view bytes)
+{
+    if (!enabled_)
+    {
+        std::string out = std::move(line_); // held text from before it was turned off
+        line_.clear();
+        out.append(bytes);
+        return out;
+    }
+    std::string out;
+    for (char c : bytes)
+    {
+        line_ += c;
+        if (c == '\n' || c == '\r' || line_.size() > kMaxLine)
+            out += Emit();
+    }
+    return out;
+}
+
+std::string LineColorizer::Flush()
+{
+    if (line_.empty())
+        return {};
+    if (!enabled_)
+    {
+        std::string out = std::move(line_);
+        line_.clear();
+        return out;
+    }
+    return Emit();
+}
+
 } // namespace winserial::highlight

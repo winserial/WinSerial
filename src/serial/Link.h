@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT
+// The connection to the device: a COM port, or (for end-to-end tests) a named pipe with a fake
+// device on the other end. Both are overlapped handles driven by boost::asio.
+#pragma once
+
+#include "serial/Settings.h"
+
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/windows/stream_handle.hpp>
+
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace winserial::serial
+{
+
+class Link
+{
+public:
+    using Handler = std::function<void(const boost::system::error_code &, std::size_t)>;
+
+    // Opens "COM5" (any case) with the given settings. Returns nullptr and sets *error to a message
+    // for the user on failure (port missing, in use, settings refused by the driver).
+    static std::unique_ptr<Link> OpenPort(boost::asio::io_context &io, const std::string &portName,
+                                          const LineSettings &settings, std::string *error);
+    // Connects to \\.\pipe\<name> (test transport, --test-pipe). Settings are not applied.
+    static std::unique_ptr<Link> OpenPipe(boost::asio::io_context &io, const std::string &pipeName,
+                                          std::string *error);
+
+    void AsyncRead(boost::asio::mutable_buffer buffer, Handler handler);
+    // Writes all bytes (several writes if needed), then calls the handler.
+    void AsyncWrite(boost::asio::const_buffer buffer, Handler handler);
+    void Close();
+
+    // "COM5", or "pipe:<name>" for the test transport.
+    const std::string &Name() const { return name_; }
+
+private:
+    Link(boost::asio::io_context &io, void *handle, std::string name);
+
+    boost::asio::windows::stream_handle stream_;
+    std::string name_;
+};
+
+// "COM5" -> 5 (case-insensitive); 0 when the text is not COM<1-255>.
+int PortNumber(const std::string &portName);
+
+// Message for a failed open of `portName` with Windows error `code`, e.g. "COM5 does not exist".
+std::string DescribeOpenError(const std::string &portName, unsigned long code);
+
+// The settings Windows needs in a DCB; exposed for tests.
+struct DcbFields
+{
+    unsigned long baud = 0;
+    unsigned char byteSize = 8;
+    unsigned char parity = 0;   // NOPARITY, ODDPARITY, EVENPARITY, MARKPARITY, SPACEPARITY
+    unsigned char stopBits = 0; // ONESTOPBIT, ONE5STOPBITS, TWOSTOPBITS
+    bool outxCtsFlow = false;
+    bool rtsHandshake = false;  // RTS_CONTROL_HANDSHAKE, else RTS_CONTROL_ENABLE
+    bool xonXoff = false;
+};
+DcbFields ToDcbFields(const LineSettings &settings);
+
+} // namespace winserial::serial

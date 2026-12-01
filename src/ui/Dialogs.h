@@ -3,7 +3,7 @@
 // (https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal), with changes by wjdready.
 // Modified by winserial: moved out of WinSerial.cpp.
 //
-// Win32 dialogs: serial port settings (shown at start) and About (Ctrl+A, Ctrl+I).
+// Win32 settings dialog, shown when no port is given on the command line (1.x start).
 #pragma once
 
 #include <windows.h>
@@ -16,7 +16,5 @@ void CenterParentWindow(HWND hWnd);
 
 // Shows the settings dialog. On OK the settings are saved to the Registry and true is returned.
 bool ShowSettingsDialog(HWND parent);
-
-void ShowAboutDialog(HWND parent);
 
 } // namespace winserial::ui
