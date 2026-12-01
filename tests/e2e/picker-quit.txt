@@ -1,0 +1,7 @@
+#! args: --picker
+#! no-device
+# Esc quits the picker with exit code 0 and leaves the alternate screen.
+expect select a port
+send \e
+expect-raw \e[?1049l
+exit 0
