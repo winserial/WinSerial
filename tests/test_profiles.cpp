@@ -41,13 +41,13 @@ std::filesystem::path TempFile(const char *name)
 
 TEST_CASE("profiles: ids", "[profiles]")
 {
-    CHECK(IsValidProfileId("cb2-console"));
+    CHECK(IsValidProfileId("pi4-console"));
     CHECK(IsValidProfileId("CB1_debug.2"));
     CHECK_FALSE(IsValidProfileId(""));
     CHECK_FALSE(IsValidProfileId("-x"));
     CHECK_FALSE(IsValidProfileId("COM5"));
     CHECK_FALSE(IsValidProfileId("com12-debug")); // looks like a port
-    CHECK_FALSE(IsValidProfileId("cb2 console"));
+    CHECK_FALSE(IsValidProfileId("pi4 console"));
     CHECK(IsValidProfileId("commander")); // "com" + letter is fine
 }
 
@@ -57,7 +57,7 @@ TEST_CASE("profiles: parse all fields", "[profiles]")
       // comment
       "version": 1,
       "profiles": [
-        { "id": "cb2", "name": "CB2 console", "port": "com3", "baud": 115200, "dataBits": 8,
+        { "id": "pi4", "name": "Pi4 console", "port": "com3", "baud": 115200, "dataBits": 8,
           "parity": "none", "stopBits": "1", "flowControl": "none", "localEcho": true, "enter": "crlf",
           "highlight": ["default", "kernel"], "futureField": { "a": 1 } },
         { "id": "old-modem", "port": "COM9", "baud": 9600, "dataBits": 7, "parity": "even", "stopBits": 2,
@@ -66,8 +66,8 @@ TEST_CASE("profiles: parse all fields", "[profiles]")
     REQUIRE(pf.errors.empty());
     REQUIRE(pf.profiles.size() == 2);
     const auto &a = pf.profiles[0];
-    CHECK(a.id == "cb2");
-    CHECK(a.name == "CB2 console");
+    CHECK(a.id == "pi4");
+    CHECK(a.name == "Pi4 console");
     CHECK(a.port == "COM3");
     CHECK(a.settings.baud == 115200);
     CHECK(a.localEcho);
@@ -114,8 +114,8 @@ TEST_CASE("profiles: invalid JSON is an error, not an empty list", "[profiles]")
 TEST_CASE("profiles: save and load keep every field", "[profiles]")
 {
     Profile p;
-    p.id = "cb2";
-    p.name = "CB2 console";
+    p.id = "pi4";
+    p.name = "Pi4 console";
     p.port = "COM3";
     p.settings.baud = 921600;
     p.settings.parity = serial::Parity::Mark;
@@ -137,7 +137,7 @@ TEST_CASE("profiles: save and load keep every field", "[profiles]")
     CHECK(q.enter == serial::EnterMode::Lf);
     CHECK(q.highlight == p.highlight);
     CHECK(q.extraJson.find("#2d7d46") != std::string::npos);
-    CHECK(FindProfile(pf.profiles, "CB2") != nullptr);
+    CHECK(FindProfile(pf.profiles, "Pi4") != nullptr);
 }
 
 TEST_CASE("history: record, parse and limit", "[profiles]")
@@ -158,7 +158,7 @@ TEST_CASE("history: record, parse and limit", "[profiles]")
 
     RecentEntry viaProfile;
     viaProfile.port = "COM3";
-    viaProfile.profileId = "cb2";
+    viaProfile.profileId = "pi4";
     RecordRecent(recent, viaProfile); // a profile entry is separate from the plain port
     CHECK(recent.size() == 3);
 
@@ -188,22 +188,22 @@ TEST_CASE("history: record, parse and limit", "[profiles]")
 TEST_CASE("open plan: command-line values over the profile", "[plan]")
 {
     Profile p;
-    p.id = "cb2";
-    p.name = "CB2 console";
+    p.id = "pi4";
+    p.name = "Pi4 console";
     p.port = "COM3";
     p.settings.baud = 9600;
     p.localEcho = true;
     p.highlight = {"kernel"};
 
     cli::Options o;
-    o.profileId = "cb2";
+    o.profileId = "pi4";
     auto plan = app::MakePlan(o, &p);
     CHECK(plan.port == "COM3");
     CHECK(plan.settings.baud == 9600);
     CHECK(plan.echo);
     CHECK(plan.highlightSets == std::vector<std::string>{"kernel"});
-    CHECK(plan.profileName == "CB2 console");
-    CHECK(app::PlanLabel(plan, "COM3") == "CB2 console (COM3)");
+    CHECK(plan.profileName == "Pi4 console");
+    CHECK(app::PlanLabel(plan, "COM3") == "Pi4 console (COM3)");
 
     o.settings.baud = 115200;
     o.baudGiven = true;
@@ -224,16 +224,16 @@ TEST_CASE("open plan: command-line values over the profile", "[plan]")
 TEST_CASE("open plan: --save updates only what was given", "[plan]")
 {
     cli::Options o;
-    o.profileId = "cb2";
+    o.profileId = "pi4";
     o.port = "COM4";
     auto p = app::ProfileFromOptions(o, nullptr);
-    CHECK(p.id == "cb2");
-    CHECK(p.name == "cb2");
+    CHECK(p.id == "pi4");
+    CHECK(p.name == "pi4");
     CHECK(p.settings == serial::LineSettings{});
 
     Profile existing;
-    existing.id = "cb2";
-    existing.name = "CB2 console";
+    existing.id = "pi4";
+    existing.name = "Pi4 console";
     existing.port = "COM3";
     existing.settings.baud = 9600;
     existing.localEcho = true;
@@ -241,14 +241,14 @@ TEST_CASE("open plan: --save updates only what was given", "[plan]")
     o.flowGiven = true;
     p = app::ProfileFromOptions(o, &existing);
     CHECK(p.port == "COM4");
-    CHECK(p.name == "CB2 console");
+    CHECK(p.name == "Pi4 console");
     CHECK(p.settings.baud == 9600);
     CHECK(p.settings.flow == serial::FlowControl::RtsCts);
     CHECK(p.localEcho);
 
     const auto recent = app::RecentFromPlan(app::MakePlan(o, &p));
     CHECK(recent.port == "COM4");
-    CHECK(recent.profileId == "cb2");
+    CHECK(recent.profileId == "pi4");
     CHECK(recent.lastConnected.size() == 20);
 }
 

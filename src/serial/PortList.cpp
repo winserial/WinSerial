@@ -164,7 +164,7 @@ std::string UsbIdFromHardwareId(const std::string &hardwareId)
 
 std::string SerialFromInstanceId(const std::string &instanceId)
 {
-    // FTDI's driver: "FTDIBUS\VID_0403+PID_6015+DK0ICFCNA\0000", the serial number plus the
+    // FTDI's driver: "FTDIBUS\VID_0403+PID_6015+FT12AB34A\0000", the serial number plus the
     // interface letter (A, B, ...).
     if (const auto plus = instanceId.find("+PID_"); plus != std::string::npos)
     {

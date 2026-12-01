@@ -155,7 +155,7 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
         {
             auto v = value();
             if (!v || v->empty() || (*v)[0] == '-')
-                return Fail(a + " needs a profile id, e.g. " + a + " cb2-console");
+                return Fail(a + " needs a profile id, e.g. " + a + " pi4-console");
             if (!setSpecial(a == "--save" ? Action::SaveProfile : Action::DeleteProfile))
                 return Fail(kOneAction);
             o.profileId = *v;
@@ -168,7 +168,7 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
         {
             auto v = value();
             if (!v || v->empty())
-                return Fail("--name needs a display name, e.g. --name \"CB2 console\"");
+                return Fail("--name needs a display name, e.g. --name \"Pi4 console\"");
             o.name = *v;
             nameGiven = true;
         }
@@ -268,7 +268,7 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
         return {true, o, {}};
     }
 
-    // The target: a port ("COM5:9600") or a profile id ("cb2-console")
+    // The target: a port ("COM5:9600") or a profile id ("pi4-console")
     bool targetIsPort = false;
     if (target)
     {

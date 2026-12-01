@@ -38,7 +38,7 @@ config::Profile ProfileFromOptions(const cli::Options &options, const config::Pr
 // The recent entry recorded after the port opened.
 config::RecentEntry RecentFromPlan(const OpenPlan &plan);
 
-// "CB2 console (COM3)" with a profile, else "COM3"; "pipe:<name>" for the test transport.
+// "Pi4 console (COM3)" with a profile, else "COM3"; "pipe:<name>" for the test transport.
 std::string PlanLabel(const OpenPlan &plan, const std::string &linkName);
 
 } // namespace winserial::app

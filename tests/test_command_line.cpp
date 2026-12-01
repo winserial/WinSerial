@@ -116,14 +116,14 @@ TEST_CASE("cli: test pipe instead of a port", "[cli]")
 
 TEST_CASE("cli: a profile instead of a port", "[cli]")
 {
-    auto o = MustParse({"cb2-console"});
+    auto o = MustParse({"pi4-console"});
     CHECK(o.action == Action::Connect);
-    CHECK(o.profileId == "cb2-console");
+    CHECK(o.profileId == "pi4-console");
     CHECK(o.port.empty());
     CHECK_FALSE(o.baudGiven);
 
-    o = MustParse({"cb2", "--baud", "9600", "--echo", "--highlight", "default,kernel"});
-    CHECK(o.profileId == "cb2");
+    o = MustParse({"pi4", "--baud", "9600", "--echo", "--highlight", "default,kernel"});
+    CHECK(o.profileId == "pi4");
     CHECK(o.baudGiven);
     CHECK(o.settings.baud == 9600);
     CHECK(o.echoGiven);
@@ -154,23 +154,23 @@ TEST_CASE("cli: given values are marked", "[cli]")
 
 TEST_CASE("cli: save, delete and list profiles", "[cli]")
 {
-    auto o = MustParse({"--save", "cb2", "COM3:115200", "--echo", "--name", "CB2 console"});
+    auto o = MustParse({"--save", "pi4", "COM3:115200", "--echo", "--name", "Pi4 console"});
     CHECK(o.action == Action::SaveProfile);
-    CHECK(o.profileId == "cb2");
+    CHECK(o.profileId == "pi4");
     CHECK(o.port == "COM3");
-    CHECK(o.name == "CB2 console");
+    CHECK(o.name == "Pi4 console");
     CHECK(o.echo);
 
-    CHECK(MustParse({"--delete", "cb2"}).action == Action::DeleteProfile);
-    CHECK(MustParse({"--delete", "cb2"}).profileId == "cb2");
+    CHECK(MustParse({"--delete", "pi4"}).action == Action::DeleteProfile);
+    CHECK(MustParse({"--delete", "pi4"}).profileId == "pi4");
     CHECK(MustParse({"--list"}).action == Action::ListProfiles);
 
-    CHECK(ParseError({"--save", "cb2"}) == "--save needs a port, e.g. --save cb2 COM5 --baud 115200");
-    CHECK(ParseError({"--save", "cb2", "other"}) == "--save needs a port, e.g. --save cb2 COM5 --baud 115200");
-    CHECK(ParseError({"--save"}) == "--save needs a profile id, e.g. --save cb2-console");
-    CHECK(ParseError({"--save", "cb2", "COM3", "--no-highlight"}) ==
+    CHECK(ParseError({"--save", "pi4"}) == "--save needs a port, e.g. --save pi4 COM5 --baud 115200");
+    CHECK(ParseError({"--save", "pi4", "other"}) == "--save needs a port, e.g. --save pi4 COM5 --baud 115200");
+    CHECK(ParseError({"--save"}) == "--save needs a profile id, e.g. --save pi4-console");
+    CHECK(ParseError({"--save", "pi4", "COM3", "--no-highlight"}) ==
           "--no-highlight is not saved in a profile (use it when opening the profile)");
     CHECK(ParseError({"--name", "x", "COM3"}) == "--name is used with --save");
-    CHECK(ParseError({"--delete", "cb2", "COM3"}) == "this option does not take a port or port settings");
+    CHECK(ParseError({"--delete", "pi4", "COM3"}) == "this option does not take a port or port settings");
     CHECK(ParseError({"--list", "--save", "x", "COM3"}).rfind("use only one of", 0) == 0);
 }

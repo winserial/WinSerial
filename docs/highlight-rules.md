@@ -64,7 +64,7 @@ The file is JSON. Comments (`//` and `/* */`) are allowed.
 
 Each rule needs `keywords` **or** `regex`, not both.
 
-In JSON, a backslash must be doubled: the regex `\bfc-\w+\b` is written `"\\bfc-\\w+\\b"`.
+In JSON, a backslash must be doubled: the regex `\bsvc-\w+\b` is written `"\\bsvc-\\w+\\b"`.
 
 ### Style
 
