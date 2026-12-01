@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Derived from SerialPortForWindowsTerminal by Zhou-zhi-peng
 // (https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal), with changes by wjdready.
-// Modified by winserial: English UI texts, About dialog, keyword highlighting and echo mode fields,
+// Modified by winserial: English UI texts, keyword highlighting and echo mode fields,
 // version info from the build, UTF-8 source (was UTF-16), Visual Studio designer blocks removed.
 #pragma code_page(65001)
 
@@ -14,18 +14,6 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 // Icon with the lowest ID is used as the application icon.
 IDI_WINSERIAL ICON "../../assets/icons/WinSerial.ico"
-
-IDD_ABOUTBOX DIALOGEX 0, 0, 200, 70
-STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "About"
-FONT 8, "MS Shell Dlg", 0, 0, 0x1
-BEGIN
-    ICON            IDI_WINSERIAL, IDC_STATIC, 14, 14, 20, 20
-    LTEXT           "WinSerial", IDC_STATIC, 42, 14, 180, 8, SS_NOPREFIX
-    LTEXT           APP_VERSION_FULL, IDC_STATIC, 42, 24, 180, 8, SS_NOPREFIX
-    LTEXT           "https://github.com/winserial/WinSerial", IDC_STATIC, 42, 34, 180, 8
-    DEFPUSHBUTTON   "OK", IDOK, 142, 48, 50, 14, WS_GROUP
-END
 
 IDD_SETTING_DIALOG DIALOGEX 0, 0, 260, 135
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU

@@ -1,20 +1,36 @@
 # SPDX-License-Identifier: MIT
 # Core library: everything except main(), so unit tests can link it.
 add_library(winserial_core STATIC
+    app/Bridge.cpp
+    app/Bridge.h
+    app/EscapeKeys.cpp
+    app/EscapeKeys.h
     app/Help.cpp
     app/Help.h
-    app/Session.cpp
-    app/Session.h
+    cli/CommandLine.cpp
+    cli/CommandLine.h
     config/RegistrySettings.cpp
     config/RegistrySettings.h
+    console/Console.cpp
+    console/Console.h
+    console/InputReader.cpp
+    console/InputReader.h
+    console/OutputWriter.cpp
+    console/OutputWriter.h
     highlight/Colorize.cpp
     highlight/Colorize.h
-    serial/Port.cpp
-    serial/Port.h
+    serial/LineMode.cpp
+    serial/LineMode.h
+    serial/Link.cpp
+    serial/Link.h
     serial/PortList.cpp
     serial/PortList.h
+    serial/Settings.cpp
+    serial/Settings.h
     ui/Dialogs.cpp
     ui/Dialogs.h
+    util/Utf8.cpp
+    util/Utf8.h
 )
 target_include_directories(winserial_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -26,7 +42,7 @@ target_compile_definitions(winserial_core PUBLIC
     _WIN32_WINNT=0x0A00   # Windows 10
 )
 target_compile_options(winserial_core PUBLIC /W4 /permissive- /utf-8)
-target_link_libraries(winserial_core PUBLIC Boost::boost advapi32 user32 comctl32)
+target_link_libraries(winserial_core PUBLIC Boost::boost advapi32 user32 comctl32 setupapi)
 
 # Application
 add_executable(WinSerial

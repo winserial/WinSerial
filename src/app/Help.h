@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: MIT
-// Texts shown in the terminal: the start banner and the Ctrl+A, Ctrl+H help.
+// The start banner shown when a session begins.
 #pragma once
-
-#include "config/RegistrySettings.h"
 
 #include <string>
 
 namespace winserial::app
 {
 
-// Version line and the hint for the help key.
-std::string BannerText();
-
-// Current settings and the list of Ctrl+A hotkeys.
-std::string HelpText(const config::SerialConfig &cfg);
+// Version, port and settings, and the help key. `portName` e.g. "COM6", `settings` "115200 8N1".
+std::string BannerText(const std::string &portName, const std::string &settings);
 
 } // namespace winserial::app

@@ -1,103 +1,214 @@
-// SPDX-License-Identifier: Apache-2.0
-// Derived from SerialPortForWindowsTerminal by Zhou-zhi-peng
-// (https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal), with changes by wjdready.
-// Modified by winserial: moved out of WinSerial.cpp; start banner and port name in the title;
-// --version.
-//
-// WinSerial entry point: settings dialog, open the port, run the session.
+// SPDX-License-Identifier: MIT
+// WinSerial entry point: command line, settings dialog (no port given), session.
 #include "Version.h"
+#include "app/Bridge.h"
 #include "app/Help.h"
-#include "app/Session.h"
+#include "cli/CommandLine.h"
 #include "config/RegistrySettings.h"
-#include "serial/Port.h"
+#include "console/Console.h"
+#include "console/InputReader.h"
+#include "console/OutputWriter.h"
+#include "serial/Link.h"
+#include "serial/PortList.h"
 #include "ui/Dialogs.h"
+#include "util/Utf8.h"
 
 #include <windows.h>
 
 #include <boost/asio/io_context.hpp>
-#include <boost/asio/serial_port.hpp>
 
-#include <cstdio>
-#include <cwchar>
-#include <iostream>
+#include <exception>
 #include <string>
+#include <vector>
 
 namespace
 {
 
-void SetupConsole()
-{
-    DWORD consoleMode = 0;
-    auto conin = GetStdHandle(STD_INPUT_HANDLE);
-    auto conout = GetStdHandle(STD_OUTPUT_HANDLE);
-    GetConsoleMode(conin, &consoleMode);
-    consoleMode |= ENABLE_MOUSE_INPUT;
-    consoleMode &= ~ENABLE_ECHO_INPUT;
-    consoleMode &= ~ENABLE_PROCESSED_INPUT;
-    consoleMode &= ~ENABLE_LINE_INPUT;
-    consoleMode |= ENABLE_QUICK_EDIT_MODE;
-    consoleMode |= ENABLE_WINDOW_INPUT;
-    consoleMode |= ENABLE_VIRTUAL_TERMINAL_INPUT;
-    SetConsoleMode(conin, consoleMode);
+// Exit codes
+constexpr int kExitOk = 0;
+constexpr int kExitError = 1;
+constexpr int kExitUsage = 2;
+constexpr int kExitPortError = 255; // port could not be opened, or was lost
 
-    GetConsoleMode(conout, &consoleMode);
-    SetConsoleMode(conout, consoleMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING | ENABLE_PROCESSED_OUTPUT);
+using winserial::cli::Options;
+namespace console = winserial::console;
+namespace serial = winserial::serial;
+
+// The dialog's Registry settings as command-line options.
+Options FromRegistry(const winserial::config::SerialConfig &cfg)
+{
+    Options o;
+    o.action = winserial::cli::Action::Connect;
+    o.port = "COM" + std::to_string(cfg.Serial);
+    o.settings.baud = cfg.BaudRate;
+    o.settings.dataBits = static_cast<int>(cfg.WordLength);
+    o.settings.stopBits = cfg.StopBit == 1   ? serial::StopBits::OnePointFive
+                          : cfg.StopBit == 2 ? serial::StopBits::Two
+                                             : serial::StopBits::One;
+    o.settings.parity = cfg.Parity == 1 ? serial::Parity::Odd : cfg.Parity == 2 ? serial::Parity::Even : serial::Parity::None;
+    o.settings.flow = cfg.FlowControl == 1   ? serial::FlowControl::XonXoff
+                      : cfg.FlowControl == 2 ? serial::FlowControl::RtsCts
+                                             : serial::FlowControl::None;
+    o.echo = cfg.EchoMode == 1;
+    o.highlight = cfg.KeywordHighlighting == 1;
+    return o;
 }
 
-void PrintPortError(const std::string &what, const std::string &portName, const boost::system::error_code &ec)
+std::unique_ptr<serial::Link> Open(boost::asio::io_context &io, const Options &o, std::string *error)
 {
-    std::cerr << "\033[31m" << what << " " << portName << "\033[0m" << std::endl;
-    std::cerr << "\033[31m" << "error : " << ec.message() << "\033[0m" << std::endl;
+    if (!o.testPipe.empty())
+        return serial::Link::OpenPipe(io, o.testPipe, error);
+    return serial::Link::OpenPort(io, o.port, o.settings, error);
+}
+
+std::string PortText(const serial::Link &link)
+{
+    for (const auto &p : serial::ListPorts())
+    {
+        if (p.name == link.Name())
+            return serial::DisplayName(p);
+    }
+    return link.Name();
+}
+
+int RunSession(boost::asio::io_context &io, serial::Link &link, const Options &o)
+{
+    console::ConsoleModeGuard guard;
+    guard.EnableVtOutput();
+    guard.EnableRawInput();
+
+    const std::string settings = o.testPipe.empty() ? serial::Describe(o.settings) : "(test pipe)";
+    console::SetTitle("WinSerial: " + link.Name());
+    console::OutputWriter output;
+    output.Write(winserial::app::BannerText(link.Name(), settings));
+
+    winserial::app::SessionOptions so;
+    so.portText = PortText(link);
+    so.settingsText = settings;
+    so.echo = o.echo;
+    so.enter = o.enter;
+    so.highlight = o.highlight;
+
+    winserial::app::Bridge bridge(io, link, output, so);
+    console::InputReader input;
+    const auto end = bridge.Run(input);
+    output.Flush();
+    if (end == winserial::app::Bridge::End::Lost)
+    {
+        console::PrintError("\r\n[winserial] " + bridge.Error() + "\r\n");
+        return kExitPortError;
+    }
+    console::Print("\r\n[winserial] closed " + link.Name() + "\r\n");
+    return kExitOk;
+}
+
+int Connect(const Options &o)
+{
+    if (!console::StdinIsConsole())
+    {
+        console::PrintError("winserial: needs a console (run it in Windows Terminal or a console window)\n");
+        return kExitError;
+    }
+    boost::asio::io_context io;
+    std::string error;
+    auto link = Open(io, o, &error);
+    if (!link)
+    {
+        console::PrintError("winserial: " + error + "\n");
+        return kExitPortError;
+    }
+    return RunSession(io, *link, o);
+}
+
+// No port on the command line: the 1.x flow. The dialog comes back when the port cannot be opened.
+int RunDialog()
+{
+    for (;;)
+    {
+        HWND parent = ::GetForegroundWindow();
+        if (parent == nullptr)
+            parent = ::GetConsoleWindow();
+        if (!winserial::ui::ShowSettingsDialog(parent))
+            return kExitOk;
+
+        const Options o = FromRegistry(winserial::config::ReadSerialConfig());
+        boost::asio::io_context io;
+        std::string error;
+        auto link = Open(io, o, &error);
+        if (!link)
+        {
+            console::PrintError("\x1b[31mwinserial: " + error + "\x1b[0m\n");
+            continue;
+        }
+        return RunSession(io, *link, o);
+    }
+}
+
+int ListPorts()
+{
+    const auto ports = serial::ListPorts();
+    if (ports.empty())
+    {
+        console::Print("No serial ports found.\n");
+        return kExitOk;
+    }
+    for (const auto &p : ports)
+        console::Print(serial::FormatPortLine(p) + "\n");
+    return kExitOk;
+}
+
+int Run(int argc, wchar_t *argv[])
+{
+    ::SetConsoleOutputCP(CP_UTF8);
+
+    std::vector<std::string> args;
+    for (int i = 1; i < argc; ++i)
+        args.push_back(winserial::util::WideToUtf8(argv[i]));
+
+    const auto result = winserial::cli::ParseCommandLine(args);
+    if (!result.ok)
+    {
+        console::PrintError("winserial: " + result.error + "\n\n" + winserial::cli::UsageText());
+        return kExitUsage;
+    }
+
+    const Options &o = result.options;
+    switch (o.action)
+    {
+    case winserial::cli::Action::ShowHelp:
+        console::Print(std::string(APP_NAME) + " " + APP_VERSION_STR + " - serial port terminal for Windows\n\n" +
+                       winserial::cli::UsageText());
+        return kExitOk;
+    case winserial::cli::Action::ShowVersion:
+        console::Print(std::string(APP_NAME) + " " + APP_VERSION_FULL + "\n");
+        return kExitOk;
+    case winserial::cli::Action::ListPorts:
+        return ListPorts();
+    case winserial::cli::Action::Connect:
+        return Connect(o);
+    case winserial::cli::Action::Dialog:
+        return RunDialog();
+    }
+    return kExitError;
 }
 
 } // namespace
 
 int wmain(int argc, wchar_t *argv[])
 {
-    // The only command-line option so far (M1 adds the others); used by CI and packaging.
-    if (argc > 1 && (std::wcscmp(argv[1], L"--version") == 0 || std::wcscmp(argv[1], L"-V") == 0))
+    // Catching here unwinds the stack, so the console mode guard restores the terminal; an uncaught
+    // exception would end the process with the console still in raw mode.
+    try
     {
-        std::printf("%s %s\n", APP_NAME, APP_VERSION_FULL);
-        return ERROR_SUCCESS;
+        return Run(argc, argv);
     }
-
-    boost::system::error_code ec;
-    boost::asio::io_context ioctx;
-    boost::asio::serial_port serialPort(ioctx);
-
-    SetupConsole();
-
-    while (true)
+    catch (const std::exception &e)
     {
-        auto hWndParent = ::GetForegroundWindow();
-        if (hWndParent == nullptr)
-            hWndParent = GetConsoleWindow();
-        if (!winserial::ui::ShowSettingsDialog(hWndParent))
-            return ERROR_CANCELLED;
-
-        ioctx.restart();
-        auto cfg = winserial::config::ReadSerialConfig();
-        auto portName = std::string("COM") + std::to_string(cfg.Serial);
-        if (serialPort.open(portName, ec))
-        {
-            PrintPortError("can not open", portName, ec);
-            continue;
-        }
-        if (winserial::serial::ApplySettings(serialPort, cfg, ec))
-        {
-            PrintPortError("can not initialize", portName, ec);
-            continue;
-        }
-
-        SetConsoleOutputCP(CP_UTF8);
-        SetConsoleCP(CP_UTF8);
-
-        std::cout << winserial::app::BannerText();
-        std::wstring appTitle = L"WinSerial - " + std::wstring(portName.begin(), portName.end());
-        SetConsoleTitleW(appTitle.c_str());
-
-        winserial::app::RunSession(ioctx, serialPort, cfg);
-        break;
+        console::PrintError(std::string("\nwinserial: unexpected error: ") + e.what() + "\n");
     }
-    return ERROR_SUCCESS;
+    catch (...)
+    {
+        console::PrintError("\nwinserial: unexpected error\n");
+    }
+    return kExitError;
 }

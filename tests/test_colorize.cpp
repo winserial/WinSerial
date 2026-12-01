@@ -38,3 +38,29 @@ TEST_CASE("colorize: plain text is unchanged")
     CHECK(ColorizeString("") == "");
     CHECK(ColorizeString("hello world\n") == "hello world\n");
 }
+
+TEST_CASE("line colorizer: whole lines are colored, the rest waits for Flush")
+{
+    winserial::highlight::LineColorizer c;
+    CHECK(c.Process("link do") == "");
+    CHECK(c.HasPending());
+    CHECK(c.Process("wn\r\nnext") == "link " + Red("down") + "\r\n");
+    CHECK(c.Flush() == "next");
+    CHECK_FALSE(c.HasPending());
+}
+
+TEST_CASE("line colorizer: off passes bytes through at once")
+{
+    winserial::highlight::LineColorizer c;
+    c.SetEnabled(false);
+    CHECK(c.Process("link do") == "link do");
+    CHECK(c.Process("wn\n") == "wn\n");
+    CHECK_FALSE(c.HasPending());
+}
+
+TEST_CASE("line colorizer: a long line is cut at the limit")
+{
+    winserial::highlight::LineColorizer c;
+    const std::string chunk(winserial::highlight::LineColorizer::kMaxLine + 1, 'a');
+    CHECK(c.Process(chunk) == chunk);
+}

@@ -435,12 +435,34 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
 
 ### M1 — Core session
 
-- [ ] `console/*` from WinSSH, `serial/Port` (validated settings, error kinds), `serial/PortList` (SetupAPI).
-- [ ] `app/Bridge` on `serial_port`; `serial/LineMode`; `Ctrl+]` escape keys `h f e i x`; console restored on every exit.
-- [ ] CLI: `COM5[:baud[:frame]]`, `-b`, `--frame`, `--flow`, `--echo`, `--enter`, `--list-ports`, `-V`, `-h`.
-- [ ] Old dialog still used when no port is given (until M3).
-- [ ] Test transport + conpty-run e2e: basic session, echo mode, exit.
-- **Done when:** port unplugged shows a clear message and exits (no hang); typing has no lag.
+- [x] `console/*` from WinSSH (`ConsoleModeGuard`, `InputReader`, `OutputWriter`, `util/Utf8`), without
+      `DISABLE_NEWLINE_AUTO_RETURN`: many devices end lines with a bare LF, which must still return
+      to column 1 (1.x behavior).
+- [x] `serial/Link`: COM port opened with `CreateFileW` + DCB (all of N/O/E/M/S parity, 1/1.5/2 stop
+      bits, settings checked first, fixes B6), or a named pipe (`--test-pipe`); errors in words
+      ("COM5 does not exist", "COM5 is in use by another program"). `serial/Settings` (frame
+      parsing, Enter bytes), `serial/PortList` (SetupAPI: description, USB VID:PID, serial number,
+      FTDI serials; SERIALCOMM for the rest, fixes B7). Replaces the Apache-licensed `serial/Port`.
+- [x] `app/Bridge` (one write in flight, writes queued); `serial/LineMode` (fixes B12); `Ctrl+]`
+      `h f e i x` (fixes B4); `Ctrl+] x` exits without a message box and the console is restored
+      (fixes B5); a read or write error ends the session with "connection to COM5 lost: ..." and
+      exit code 255 (fixes B1). The About dialog is gone (`Ctrl+] i` shows the info).
+- [x] CLI: `COM5[:baud[:frame]]`, `-b`, `--frame`, `--flow`, `--echo`, `--enter`, `--no-highlight`,
+      `--list-ports`, `-V`, `-h`; a value given twice must match. Defaults 115200 8N1.
+- [x] Dialog still used when no port is given (until M3); it now lists driver names, data bits 5-8
+      only and baud rates up to 921600. Toggles in a session are not saved to the Registry.
+- [x] Highlighting kept as in 1.x (`LineColorizer`: line buffer + 50 ms flush), but off means no
+      buffering at all. The typing lag with highlighting on goes away in M2.
+- [x] Tests: 61 CTest tests (unit tests for settings, link, port list, line mode, CLI, escape keys,
+      console; 4 e2e scripts against `tests/e2e/fake-device.ps1`: basic session, local echo +
+      CR LF, port lost, missing port). `tests/e2e/device/basic-shell.txt` passed on the CB2 E13F8
+      debug UART (COM3, FTDI, 115200): echo, highlighting, Ctrl+C, `Ctrl+] i`, `Ctrl+] x`.
+- [x] Manual (2026-12-01): USB adapter unplugged during a session on COM3 → "[winserial] connection
+      to COM3 lost: The I/O operation has been aborted ...", no hang. Since then the errors
+      Windows reports on removal (`ERROR_OPERATION_ABORTED`, `ERROR_ACCESS_DENIED`,
+      `ERROR_GEN_FAILURE`, ...) read "the device was unplugged or the port was closed".
+- **Done when:** port unplugged shows a clear message and exits (no hang); typing has no lag
+  without highlighting (with highlighting: M2).
 
 ### M2 — Highlighting
 

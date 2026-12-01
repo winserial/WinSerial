@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: MIT
+#include "serial/Link.h"
+
+#include "util/Utf8.h"
+
+#include <windows.h>
+
+#include <boost/asio/error.hpp>
+#include <boost/asio/write.hpp>
+
+#include <cctype>
+#include <system_error>
+
+namespace winserial::serial
+{
+namespace
+{
+
+std::string SystemMessage(unsigned long code)
+{
+    return std::system_category().message(static_cast<int>(code));
+}
+
+// Applies the settings to an open COM handle. Returns false and sets *error on failure.
+bool ApplySettings(HANDLE h, const std::string &portName, const LineSettings &settings, std::string *error)
+{
+    DCB dcb{};
+    dcb.DCBlength = sizeof(dcb);
+    if (!::GetCommState(h, &dcb))
+    {
+        *error = portName + ": cannot read the port settings: " + SystemMessage(::GetLastError());
+        return false;
+    }
+    const DcbFields f = ToDcbFields(settings);
+    dcb.BaudRate = f.baud;
+    dcb.ByteSize = f.byteSize;
+    dcb.Parity = f.parity;
+    dcb.StopBits = f.stopBits;
+    dcb.fBinary = TRUE;
+    dcb.fParity = f.parity != NOPARITY;
+    dcb.fOutxCtsFlow = f.outxCtsFlow;
+    dcb.fOutxDsrFlow = FALSE;
+    dcb.fDtrControl = DTR_CONTROL_ENABLE;
+    dcb.fDsrSensitivity = FALSE;
+    dcb.fTXContinueOnXoff = TRUE;
+    dcb.fOutX = f.xonXoff;
+    dcb.fInX = f.xonXoff;
+    dcb.fErrorChar = FALSE;
+    dcb.fNull = FALSE;
+    dcb.fRtsControl = f.rtsHandshake ? RTS_CONTROL_HANDSHAKE : RTS_CONTROL_ENABLE;
+    dcb.fAbortOnError = FALSE;
+    if (!::SetCommState(h, &dcb))
+    {
+        *error = portName + ": the driver does not accept " + Describe(settings) + ": " +
+                 SystemMessage(::GetLastError());
+        return false;
+    }
+
+    // A read completes as soon as some bytes have arrived and the line is quiet for 1 ms
+    // (same as boost::asio::serial_port).
+    COMMTIMEOUTS timeouts{};
+    timeouts.ReadIntervalTimeout = 1;
+    if (!::SetCommTimeouts(h, &timeouts))
+    {
+        *error = portName + ": cannot set timeouts: " + SystemMessage(::GetLastError());
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+int PortNumber(const std::string &portName)
+{
+    if (portName.size() < 4 || portName.size() > 6)
+        return 0;
+    for (int i = 0; i < 3; ++i)
+    {
+        if (std::toupper(static_cast<unsigned char>(portName[i])) != "COM"[i])
+            return 0;
+    }
+    int n = 0;
+    for (size_t i = 3; i < portName.size(); ++i)
+    {
+        if (!std::isdigit(static_cast<unsigned char>(portName[i])))
+            return 0;
+        n = n * 10 + (portName[i] - '0');
+    }
+    return (portName[3] != '0' && n >= 1 && n <= 255) ? n : 0;
+}
+
+std::string DescribeOpenError(const std::string &portName, unsigned long code)
+{
+    switch (code)
+    {
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND:
+        return portName + " does not exist (winserial --list-ports shows the ports)";
+    case ERROR_ACCESS_DENIED:
+    case ERROR_SHARING_VIOLATION:
+        return portName + " is in use by another program";
+    default:
+        return "cannot open " + portName + ": " + SystemMessage(code);
+    }
+}
+
+std::string DescribeLostError(const boost::system::error_code &ec)
+{
+    if (ec == boost::asio::error::eof)
+        return "the other end closed it";
+    if (ec.category() == boost::system::system_category())
+    {
+        switch (ec.value())
+        {
+        case ERROR_OPERATION_ABORTED:    // USB serial drivers fail pending I/O this way on removal
+        case ERROR_ACCESS_DENIED:
+        case ERROR_BAD_COMMAND:
+        case ERROR_GEN_FAILURE:
+        case ERROR_DEVICE_NOT_CONNECTED:
+        case ERROR_DEVICE_REMOVED:
+        case ERROR_FILE_NOT_FOUND:
+            return "the device was unplugged or the port was closed";
+        case ERROR_BROKEN_PIPE:
+        case ERROR_PIPE_NOT_CONNECTED:
+            return "the other end closed it";
+        default:
+            break;
+        }
+    }
+    return ec.message();
+}
+
+DcbFields ToDcbFields(const LineSettings &settings)
+{
+    DcbFields f;
+    f.baud = settings.baud;
+    f.byteSize = static_cast<unsigned char>(settings.dataBits);
+    switch (settings.parity)
+    {
+    case Parity::Odd: f.parity = ODDPARITY; break;
+    case Parity::Even: f.parity = EVENPARITY; break;
+    case Parity::Mark: f.parity = MARKPARITY; break;
+    case Parity::Space: f.parity = SPACEPARITY; break;
+    default: f.parity = NOPARITY; break;
+    }
+    switch (settings.stopBits)
+    {
+    case StopBits::OnePointFive: f.stopBits = ONE5STOPBITS; break;
+    case StopBits::Two: f.stopBits = TWOSTOPBITS; break;
+    default: f.stopBits = ONESTOPBIT; break;
+    }
+    f.outxCtsFlow = settings.flow == FlowControl::RtsCts;
+    f.rtsHandshake = settings.flow == FlowControl::RtsCts;
+    f.xonXoff = settings.flow == FlowControl::XonXoff;
+    return f;
+}
+
+Link::Link(boost::asio::io_context &io, void *handle, std::string name)
+    : stream_(io, static_cast<HANDLE>(handle)), name_(std::move(name))
+{
+}
+
+std::unique_ptr<Link> Link::OpenPort(boost::asio::io_context &io, const std::string &portName,
+                                     const LineSettings &settings, std::string *error)
+{
+    const int number = PortNumber(portName);
+    if (number == 0)
+    {
+        *error = "'" + portName + "' is not a port name (COM1 to COM255)";
+        return nullptr;
+    }
+    if (auto problem = CheckSettings(settings))
+    {
+        *error = portName + ": " + *problem;
+        return nullptr;
+    }
+    const std::string name = "COM" + std::to_string(number);
+    const std::wstring path = L"\\\\.\\" + util::Utf8ToWide(name);
+    HANDLE h = ::CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                             FILE_FLAG_OVERLAPPED, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+    {
+        *error = DescribeOpenError(name, ::GetLastError());
+        return nullptr;
+    }
+    if (!ApplySettings(h, name, settings, error))
+    {
+        ::CloseHandle(h);
+        return nullptr;
+    }
+    return std::unique_ptr<Link>(new Link(io, h, name));
+}
+
+std::unique_ptr<Link> Link::OpenPipe(boost::asio::io_context &io, const std::string &pipeName, std::string *error)
+{
+    const std::wstring path = L"\\\\.\\pipe\\" + util::Utf8ToWide(pipeName);
+    HANDLE h = ::CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                             FILE_FLAG_OVERLAPPED, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+    {
+        *error = "cannot open test pipe " + pipeName + ": " + SystemMessage(::GetLastError());
+        return nullptr;
+    }
+    return std::unique_ptr<Link>(new Link(io, h, "pipe:" + pipeName));
+}
+
+void Link::AsyncRead(boost::asio::mutable_buffer buffer, Handler handler)
+{
+    stream_.async_read_some(buffer, std::move(handler));
+}
+
+void Link::AsyncWrite(boost::asio::const_buffer buffer, Handler handler)
+{
+    boost::asio::async_write(stream_, buffer, std::move(handler));
+}
+
+void Link::Close()
+{
+    boost::system::error_code ignored;
+    stream_.close(ignored);
+}
+
+} // namespace winserial::serial

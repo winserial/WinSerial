@@ -3,9 +3,15 @@ find_package(Catch2 3 CONFIG REQUIRED)
 
 add_executable(winserial_tests
     test_colorize.cpp
+    test_command_line.cpp
+    test_console.cpp
+    test_escape_keys.cpp
     test_help.cpp
+    test_line_mode.cpp
     test_port_list.cpp
     test_registry_settings.cpp
+    test_settings.cpp
+    test_utf8.cpp
 )
 target_link_libraries(winserial_tests PRIVATE winserial_core Catch2::Catch2WithMain)
 
@@ -32,6 +38,15 @@ if(WINSERIAL_PWSH)
              COMMAND "${WINSERIAL_PWSH}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/scripts/Parse-Scripts.Tests.ps1")
     add_test(NAME spdx-license-lines
              COMMAND "${WINSERIAL_PWSH}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/scripts/Spdx.Tests.ps1")
+
+    # End-to-end: WinSerial in a pseudo console against the fake device (tests/e2e/run.ps1).
+    file(GLOB _winserial_e2e_scripts "${CMAKE_CURRENT_SOURCE_DIR}/e2e/*.txt")
+    foreach(_script IN LISTS _winserial_e2e_scripts)
+        get_filename_component(_name "${_script}" NAME_WE)
+        add_test(NAME e2e-${_name}
+                 COMMAND "${WINSERIAL_PWSH}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/e2e/run.ps1"
+                         -Script "${_script}" -BuildDir "${PROJECT_BINARY_DIR}" -Config $<CONFIG>)
+    endforeach()
 else()
     message(STATUS "pwsh not found: PowerShell tests skipped")
 endif()
