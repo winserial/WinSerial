@@ -1,11 +1,11 @@
 # WinSerial
 
-[![Build Status](https://github.com/bs135/WinSerial/actions/workflows/ci.yml/badge.svg)](https://github.com/bs135/WinSerial/actions)
-[![GitHub Release](https://img.shields.io/github/v/release/bs135/WinSerial?color=success&logo=github)](https://github.com/bs135/WinSerial/releases/latest)
-[![License](https://img.shields.io/github/license/bs135/WinSerial?color=blue)](https://github.com/bs135/WinSerial/blob/main/LICENSE)
+[![Build Status](https://github.com/winserial/WinSerial/actions/workflows/ci.yml/badge.svg)](https://github.com/winserial/WinSerial/actions)
+[![GitHub Release](https://img.shields.io/github/v/release/winserial/WinSerial?color=success&logo=github)](https://github.com/winserial/WinSerial/releases/latest)
+[![License](https://img.shields.io/github/license/winserial/WinSerial?color=blue)](https://github.com/winserial/WinSerial/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-lightgrey?logo=windows)](#)
 
-![WinSerial Application Icon](assets/icons/WinSerial_x100.png)
+<img src="assets/icons/WinSerial.png" alt="WinSerial icon" width="100">
 
 **Serial port terminal for Windows.**
 
@@ -34,12 +34,12 @@ Choose one of the following installation methods that best suits your needs:
 #### **Installer (Recommended)**
 
 1. Download and install the latest [Windows Terminal](https://github.com/microsoft/terminal/releases) or from Microsoft Store.
-2. Download and run the latest WinSerial installer (`WinSerial-setup-x.x.x.exe`) from the [Releases](https://github.com/bs135/WinSerial/releases) page.
+2. Download and run the latest WinSerial installer (`WinSerial-setup-x.x.x.exe`) from the [Releases](https://github.com/winserial/WinSerial/releases) page.
 3. Open Windows Terminal and launch a new **WinSerial** tab, or simply run the `WinSerial` command in PowerShell or Command Prompt.
 
 #### **Portable**
 
-1. Download the latest portable package (`WinSerial-portable-x.x.x.zip`) from the [Releases](https://github.com/bs135/WinSerial/releases) page.
+1. Download the latest portable package (`WinSerial-portable-x.x.x.zip`) from the [Releases](https://github.com/winserial/WinSerial/releases) page.
 2. Extract the archive and run `WinSerial.exe`.
 
 ### Connecting to a Serial Port
@@ -83,68 +83,80 @@ WinSerial features an **Auto Keyword Highlighting** system that intelligently sc
 
 ## 👨‍💻 Development
 
+WinSerial 2.0 is in progress: see [docs/PLAN.md](docs/PLAN.md) for the plan, decisions and milestones.
+
 ### Prerequisites
 
-To build WinSerial from source, ensure you have the following components installed and configured:
+- **Visual Studio 2022 or newer** with the "Desktop development with C++" workload
+- **CMake** 3.21 or newer on `PATH`
+- **vcpkg**, with the `VCPKG_ROOT` environment variable set to its folder
 
-1. **Visual Studio 2022**
+### Build and test
 
-    * Install the **"Desktop development with C++"** workload via the [Visual Studio Installer](https://visualstudio.microsoft.com/vs/older-downloads/#visual-studio-2022-and-other-products).
-    * This workload includes the required MSVC compiler (`cl.exe`) and the necessary Windows SDK.
-    * *Note:* Always build the project using the **"PowerShell"** or **"Command Prompt"** to ensure the build environment variables (like compiler paths) are correctly initialized.
+```powershell
+git clone https://github.com/winserial/WinSerial.git
+cd WinSerial
+cmake --preset default          # first run builds dependencies with vcpkg
+cmake --build --preset release
+ctest --preset release
+.\build\Release\WinSerial.exe --version
+```
 
-2. **Install CMake**
+The build uses the `x64-windows-static` vcpkg triplet and the static MSVC runtime, so
+`WinSerial.exe` runs without extra DLLs. Local builds report version `0.0.0-dev`.
 
-    * Download and install from [cmake.org](https://cmake.org/download/).
-    * Ensure the `bin` directory of your CMake installation (e.g., `C:\Path\to\cmake\bin`) is added to your system `PATH`.
+### Release
 
-3. **Install vcpkg**
+Merge `develop` into `main`, then tag `main`; the release workflow builds, tests and publishes
+the installer, the portable zip and `SHA256SUMS.txt`. The version comes from the tag.
 
-    * Follow the official [vcpkg getting started guide](https://learn.microsoft.com/en-us/vcpkg/get_started/get-started?pivots=shell-powershell):
+`scripts\tag.ps1` picks the next tag from the [Conventional Commits](https://www.conventionalcommits.org)
+since the last release (`feat:` → minor, otherwise patch; `!` / `BREAKING CHANGE` → major) and checks
+that the commit is on `main` and its CI is green:
 
-        ```powershell
-        git clone https://github.com/microsoft/vcpkg.git
-        cd vcpkg
-        .\bootstrap-vcpkg.bat
+```powershell
+.\scripts\tag.ps1 -DryRun                    # show the tag that would be created, and why
+.\scripts\tag.ps1 -Version 2.0.0-rc1 -Push   # choose the version yourself
+```
 
-        ```
+Without `-Push` the tag is only created locally. The same is available on GitHub: Actions →
+**Tag release** → Run workflow (dry run by default); it creates the tag and runs the release.
 
-    * Ensure the `vcpkg` directory (e.g., `C:\Path\to\vcpkg`) is added to `VCPKG_ROOT` and to your system `PATH`.
+To package locally (needs Inno Setup 6):
 
-### Build Instructions
+```powershell
+cmake --preset default "-DWINSERIAL_VERSION=2.0.0-rc1"   # quotes needed in PowerShell
+cmake --build --preset release
+.\scripts\package.ps1 -Version 2.0.0-rc1                 # -> build\dist
+```
 
-1. **Clone the repository**
+`WINSERIAL_VERSION` is a CMake cache variable: reconfigure with `"-DWINSERIAL_VERSION=0.0.0-dev"` afterwards.
 
-    ```powershell
-    git clone https://github.com/bs135/WinSerial.git
-    cd WinSerial
+### Layout
 
-    ```
-
-2. **Build the project**
-
-    ```powershell
-    mkdir build
-    cd build
-    cmake .. -DCMAKE_TOOLCHAIN_FILE="C:/Path/to/vcpkg/scripts/buildsystems/vcpkg.cmake" -DCMAKE_BUILD_TYPE=Release
-    cmake --build . --config Release
-
-    ```
-
-3. **Run the application**
-
-    ```powershell
-    .\Release\WinSerial.exe
-
-    ```
+```text
+src/
+  main.cpp          entry point
+  app/              session (serial port <-> console, hotkeys), help texts
+  config/           settings in the Registry (HKCU\SOFTWARE\WinSerial)
+  highlight/        keyword highlighting
+  serial/           port settings, port list
+  ui/               settings and About dialogs
+  resources/        icon, dialogs, version info, application manifest
+tests/              Catch2 unit tests and PowerShell checks (run with CTest)
+cmake/              Version.h template
+installer/          Inno Setup script
+scripts/            packaging, release tagging, Windows Terminal profile scripts
+docs/PLAN.md        plan, decisions, milestones
+```
 
 ## License
 
-This project is licensed under the Apache License Version 2.0. See the `LICENSE` file for more details.
+MIT, see [LICENSE](LICENSE), except the files marked `SPDX-License-Identifier: Apache-2.0`, which
+contain code from [SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal)
+and stay under the Apache License 2.0 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)).
 
 ## Acknowledgements
 
 This project is a fork of [SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal).
 Many thanks to the original author for the excellent foundation.
-
-The application icon is sourced from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:VSPD_Icon.png).

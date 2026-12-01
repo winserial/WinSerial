@@ -3,8 +3,9 @@
         {
             "name": "Win32",
             "includePath": [
-                "${workspaceFolder}/**",
-                "${workspaceFolder}/build/"
+                "${workspaceFolder}/src",
+                "${workspaceFolder}/build/generated",
+                "${workspaceFolder}/build/vcpkg_installed/x64-windows-static/include"
             ],
             "defines": [
                 "_DEBUG",

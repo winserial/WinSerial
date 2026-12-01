@@ -1,10 +1,27 @@
+; SPDX-License-Identifier: MIT
 ; -----------------------------------------------------------------------------
 ; WINSERIAL INNO SETUP SCRIPT
+; Built by scripts\package.ps1:
+;   ISCC.exe /DAppVersion=2.0.0 /DAppVersionNumeric=2.0.0 /DBuildDir=<build>\Release /DOutputDir=<dist> installer\WinSerial.iss
+; Per-machine install as in 1.x; the per-user installer comes in M4 (docs/PLAN.md, section 7.2).
 ; -----------------------------------------------------------------------------
 
+#ifndef AppVersion
+  #error AppVersion is required (/DAppVersion=X.Y.Z[-suffix])
+#endif
+#ifndef AppVersionNumeric
+  #define AppVersionNumeric AppVersion
+#endif
+#ifndef BuildDir
+  #define BuildDir "..\build\Release"
+#endif
+#ifndef OutputDir
+  #define OutputDir "..\build\dist"
+#endif
+
 #define MyAppName "WinSerial"
-#define MyAppVersion "1.7.2"
-#define MyAppPublisher "ChipFC Team"
+#define MyAppVersion AppVersion
+#define MyAppPublisher "winserial"
 #define MyAppExeName "WinSerial.exe"
 
 [Setup]
@@ -12,9 +29,10 @@
 AppId={{AAB33D77-6BAE-4620-837D-BAD09C437110}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppCopyright=© 2026 {#MyAppPublisher}
+VersionInfoVersion={#AppVersionNumeric}
+AppCopyright=Copyright (c) 2026 {#MyAppPublisher}
 AppPublisher={#MyAppPublisher}
-AppPublisherURL=https://github.com/bs135/WinSerial
+AppPublisherURL=https://github.com/winserial/WinSerial
 
 ; --- Installation Settings ---
 DefaultDirName={autopf}\{#MyAppName}
@@ -24,13 +42,13 @@ DisableProgramGroupPage=yes
 ChangesEnvironment=yes
 
 ; --- Compiler Output Settings ---
-OutputDir=.\build\Installer
+OutputDir={#OutputDir}
 OutputBaseFilename=WinSerial-setup-{#MyAppVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
-LicenseFile=.\LICENSE
-SetupIconFile=.\assets\icons\WinSerial-setup.ico
+LicenseFile=..\LICENSE
+SetupIconFile=..\assets\icons\WinSerial.ico
 
 ; --- Architecture Settings (Force 64-bit mode) ---
 ArchitecturesAllowed=x64
@@ -45,10 +63,14 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 ; Core executable file
-Source: "build\Release\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+; License texts: MIT, and Apache-2.0 for the files from SerialPortForWindowsTerminal
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSES\Apache-2.0.txt"; DestDir: "{app}\LICENSES"; Flags: ignoreversion
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 ; PowerShell scripts for Windows Terminal integration
-Source: "scripts\Add-TerminalProfile.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "scripts\Remove-TerminalProfile.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\scripts\Add-TerminalProfile.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\scripts\Remove-TerminalProfile.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

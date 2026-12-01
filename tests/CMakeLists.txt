@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT
+find_package(Catch2 3 CONFIG REQUIRED)
+
+add_executable(winserial_tests
+    test_colorize.cpp
+    test_help.cpp
+    test_port_list.cpp
+    test_registry_settings.cpp
+)
+target_link_libraries(winserial_tests PRIVATE winserial_core Catch2::Catch2WithMain)
+
+# Catch2's test discovery (CatchAddTests.cmake) passes the JSON test list to CMake unquoted, so a
+# ';' in a test name splits it and the build fails with "JSON failed parsing". Catch it here with a
+# clear message instead.
+file(GLOB _winserial_test_sources "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+foreach(_src IN LISTS _winserial_test_sources)
+    file(STRINGS "${_src}" _bad REGEX "TEST_CASE\\(\"[^\"]*[;]")
+    if(_bad)
+        message(FATAL_ERROR "${_src}: a TEST_CASE name contains ';', which breaks Catch2 test discovery:\n${_bad}")
+    endif()
+endforeach()
+
+include(Catch)
+catch_discover_tests(winserial_tests)
+
+# PowerShell checks: release tag rules, every script parses, every source file has a license line.
+find_program(WINSERIAL_PWSH NAMES pwsh)
+if(WINSERIAL_PWSH)
+    add_test(NAME tag-version-rules
+             COMMAND "${WINSERIAL_PWSH}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/scripts/TagVersion.Tests.ps1")
+    add_test(NAME powershell-scripts-parse
+             COMMAND "${WINSERIAL_PWSH}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/scripts/Parse-Scripts.Tests.ps1")
+    add_test(NAME spdx-license-lines
+             COMMAND "${WINSERIAL_PWSH}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/scripts/Spdx.Tests.ps1")
+else()
+    message(STATUS "pwsh not found: PowerShell tests skipped")
+endif()
