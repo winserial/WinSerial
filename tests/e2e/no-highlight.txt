@@ -1,0 +1,15 @@
+#! args: --test-pipe ${PIPE} --no-highlight
+# --no-highlight: no colors; Ctrl+] f turns highlighting on in the session.
+expect fake device ready
+mark
+send log\r
+expect link down, status ok
+reject-raw \e[31mdown
+
+send \x1df
+expect highlighting on
+send log\r
+expect-raw \e[31mdown
+
+send \x1dx
+exit 0

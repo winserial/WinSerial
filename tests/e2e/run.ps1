@@ -9,6 +9,9 @@
 #   #! args: --test-pipe ${PIPE} --echo     WinSerial's arguments (${PIPE} = the pipe name)
 #   #! device: -NoEcho                      fake-device.ps1 options
 #   #! no-device                            do not start the fake device
+#   #! config: tests\e2e\rules\custom.json  copied as highlight.json into the test's settings folder
+# WinSerial uses its own settings folder per script (WINSERIAL_CONFIG_DIR = build\e2e\<name>-config,
+# emptied first), so your own highlight.json never affects a test; scripts can use ${CONFIG}.
 # CTest runs every script in tests\e2e (tests\CMakeLists.txt).
 param(
     [Parameter(Mandatory = $true)][string]$Script,
@@ -38,14 +41,22 @@ $log = Join-Path $work "$name.log"
 $ready = Join-Path $work "$name.ready"
 Remove-Item -Force $ready -ErrorAction SilentlyContinue
 
-$lines = Get-Content -Path (Resolve-Path $Script)
+$configDir = Join-Path $work "$name-config"
+Remove-Item -Recurse -Force $configDir -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $configDir | Out-Null
+
+$scriptText = (Get-Content -Raw -Path (Resolve-Path $Script)).Replace('${CONFIG}', $configDir)
+$scriptPath = Join-Path $work "$name.script.txt"
+Set-Content -Path $scriptPath -Value $scriptText -Encoding utf8NoBOM -NoNewline
+
 $exeArgs = @()
 $deviceArgs = @()
 $useDevice = $true
-foreach ($l in $lines) {
+foreach ($l in ($scriptText -split "`r?`n")) {
     if ($l -match '^#!\s*args:\s*(.*)$') { $exeArgs = @($Matches[1].Replace('${PIPE}', $pipe) -split '\s+' | Where-Object { $_ }) }
     elseif ($l -match '^#!\s*device:\s*(.*)$') { $deviceArgs = @($Matches[1] -split '\s+' | Where-Object { $_ }) }
     elseif ($l -match '^#!\s*no-device') { $useDevice = $false }
+    elseif ($l -match '^#!\s*config:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) (Join-Path $configDir "highlight.json") }
 }
 if ($Port) {
     $useDevice = $false
@@ -66,11 +77,14 @@ try {
         }
     }
     Push-Location $root
+    $oldConfig = $env:WINSERIAL_CONFIG_DIR
+    $env:WINSERIAL_CONFIG_DIR = $configDir
     try {
-        & $driver --timeout $Timeout --log $log --script (Resolve-Path $Script) -- $exe @exeArgs
+        & $driver --timeout $Timeout --log $log --script $scriptPath -- $exe @exeArgs
         $code = $LASTEXITCODE
     }
     finally {
+        $env:WINSERIAL_CONFIG_DIR = $oldConfig
         Pop-Location
     }
 }

@@ -1,0 +1,31 @@
+# Highlighting against a real Linux serial console (not run by CTest; needs the device):
+#   .\tests\e2e\run.ps1 -Script tests\e2e\device\highlight-shell.txt -Port COM3
+# Uses only harmless commands (echo, printf, sleep). Keywords are built from two shell variables
+# so the typed command line (echoed back by the shell) does not contain them.
+expect Ctrl+] then h
+# Leave a pager (and its help screen) or a half-typed line from an earlier run
+send q
+sleep 300
+send q
+sleep 300
+send \x03
+sleep 300
+send a=den; b=ied; e=err; f=or; echo READY_$((1+1))\r
+expect READY_2
+
+# A keyword inside the device's own colors is colored
+send printf '\033[1;34mblue %s text\033[0m\\n' $e$f; echo C_$((2+2))\r
+expect C_4
+expect-raw \e[31merror
+
+# Inside the alternate screen (what vi, less and htop use on full Linux) nothing is colored;
+# after leaving it, highlighting is back. BusyBox less/vi do not switch screens, so printf does.
+mark
+send printf '\033[?1049hinside %s\\n' $a$b; sleep 1; printf '\033[?1049l'; echo after $a$b A_$((3+3))\r
+expect inside denied
+reject-raw inside \e[31mdenied
+expect A_6
+expect-raw after \e[31mdenied
+
+send \x1dx
+exit 0

@@ -7,6 +7,10 @@
 #   (other)    -> "unknown: <line> [<hex bytes>]"
 #   eol        -> "eol: cr" / "eol: lf" / "eol: crlf": the line end it received
 #   log        -> a line with keywords for highlighting (down, ok, an IP address)
+#   mark       -> "marker: MARK_ONE fault" (for custom rules)
+#   split      -> "port is down now", sent as "port is do" + 5 ms + "wn now"
+#   colors     -> text in the device's own colors with a keyword inside
+#   fullscreen -> a keyword inside the alternate screen (like vi or less), then one after it
 #   echo off   -> stop echoing (echo on: start again)
 #   bye        -> closes the pipe, like a device that was unplugged
 #   Ctrl+C     -> prints ^C and a new prompt
@@ -45,6 +49,17 @@ function Answer([string]$text, [string]$eol) {
         "hello" { return "world`r`n" }
         "eol" { return "eol: $eol`r`n" }
         "log" { return "link down, status ok, ip 192.168.1.10`r`n" }
+        "mark" { return "marker: MARK_ONE fault`r`n" }
+        "split" {
+            # A keyword split across two writes, 5 ms apart: still colored (held back, not lost).
+            # Busy wait: Start-Sleep rounds up to the 15 ms system timer.
+            Send "port is do"
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            while ($sw.Elapsed.TotalMilliseconds -lt 5) { }
+            return "wn now`r`n"
+        }
+        "colors" { return "`e[1;34mblue text with error inside`e[0m plain`r`n" }
+        "fullscreen" { return "`e[?1049hinside: error`r`n`e[?1049lback: error`r`n" }
         "echo off" { $script:echo = $false; return "echo off`r`n" }
         "echo on" { $script:echo = $true; return "echo on`r`n" }
         default { return "unknown: $text [$hex]`r`n" }
