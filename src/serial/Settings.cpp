@@ -87,6 +87,55 @@ std::string ToString(FlowControl flow)
     }
 }
 
+std::optional<Parity> ParseParity(std::string_view text)
+{
+    const std::string s = Lower(text);
+    if (s == "none")
+        return Parity::None;
+    if (s == "odd")
+        return Parity::Odd;
+    if (s == "even")
+        return Parity::Even;
+    if (s == "mark")
+        return Parity::Mark;
+    if (s == "space")
+        return Parity::Space;
+    return std::nullopt;
+}
+
+std::string ToString(Parity parity)
+{
+    switch (parity)
+    {
+    case Parity::Odd: return "odd";
+    case Parity::Even: return "even";
+    case Parity::Mark: return "mark";
+    case Parity::Space: return "space";
+    default: return "none";
+    }
+}
+
+std::optional<StopBits> ParseStopBits(std::string_view text)
+{
+    if (text == "1")
+        return StopBits::One;
+    if (text == "1.5")
+        return StopBits::OnePointFive;
+    if (text == "2")
+        return StopBits::Two;
+    return std::nullopt;
+}
+
+std::string ToString(StopBits stopBits)
+{
+    switch (stopBits)
+    {
+    case StopBits::OnePointFive: return "1.5";
+    case StopBits::Two: return "2";
+    default: return "1";
+    }
+}
+
 std::optional<EnterMode> ParseEnterMode(std::string_view text)
 {
     const std::string s = Lower(text);

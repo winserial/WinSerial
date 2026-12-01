@@ -46,6 +46,10 @@ private:
 // "COM5" -> 5 (case-insensitive); 0 when the text is not COM<1-255>.
 int PortNumber(const std::string &portName);
 
+// "COM" followed by a digit (any case), valid or not ("COM0", "com12"): text that is meant as a
+// port, so it is never taken as a profile id.
+bool LooksLikePortName(const std::string &text);
+
 // Message for a failed open of `portName` with Windows error `code`, e.g. "COM5 does not exist".
 std::string DescribeOpenError(const std::string &portName, unsigned long code);
 

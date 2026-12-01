@@ -40,6 +40,7 @@ class RulesSource;
 struct SessionOptions
 {
     std::string portText;     // "COM6 (Prolific USB-to-Serial Comm Port)", shown by Ctrl+] i
+    std::string profileText;  // "cb2 (CB2 console)", empty without a profile
     std::string settingsText; // "115200 8N1"
     bool echo = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
@@ -51,7 +52,8 @@ struct SessionOptions
 // long enough for 16 more characters at this baud rate, at least 20 ms and at most 200 ms.
 // The 20 ms floor covers USB adapters that send partial packets on a timer (FTDI's latency timer
 // is 16 ms by default). 115200 baud -> 20 ms, 9600 -> 20 ms, 1200 -> 134 ms.
-// No settings (test pipe): 10 ms, as in WinSSH.
+// No settings (test pipe): 50 ms. The fake device is a PowerShell script; on a busy CI runner it
+// can pause longer than 10 ms between two writes, which made the split-keyword test flaky.
 std::chrono::milliseconds FlushDelay(const std::optional<serial::LineSettings> &settings);
 
 class Bridge

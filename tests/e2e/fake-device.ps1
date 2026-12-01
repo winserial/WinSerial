@@ -52,11 +52,13 @@ function Answer([string]$text, [string]$eol) {
         "mark" { return "marker: MARK_ONE fault`r`n" }
         "split" {
             # A keyword split across two writes, 5 ms apart: still colored (held back, not lost).
-            # Busy wait: Start-Sleep rounds up to the 15 ms system timer.
+            # Busy wait: Start-Sleep rounds up to the 15 ms system timer. The second part is sent
+            # here, not returned, so PowerShell's own work does not add to the gap.
             Send "port is do"
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
             while ($sw.Elapsed.TotalMilliseconds -lt 5) { }
-            return "wn now`r`n"
+            Send "wn now`r`n"
+            return ""
         }
         "colors" { return "`e[1;34mblue text with error inside`e[0m plain`r`n" }
         "fullscreen" { return "`e[?1049hinside: error`r`n`e[?1049lback: error`r`n" }

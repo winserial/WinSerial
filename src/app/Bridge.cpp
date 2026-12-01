@@ -22,7 +22,7 @@ namespace asio = boost::asio;
 std::chrono::milliseconds FlushDelay(const std::optional<serial::LineSettings> &settings)
 {
     if (!settings)
-        return std::chrono::milliseconds(10);
+        return std::chrono::milliseconds(50);
     const double ms = serial::CharTimeMicroseconds(*settings) * 16 / 1000.0;
     return std::chrono::milliseconds(std::clamp(static_cast<long long>(std::ceil(ms)), 20LL, 200LL));
 }
@@ -174,6 +174,7 @@ std::string Bridge::InfoText() const
     for (auto &c : enter)
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return std::string("WinSerial ") + APP_VERSION_FULL + "\r\n" +
+           (options_.profileText.empty() ? std::string() : "Profile: " + options_.profileText + "\r\n") +
            "Port: " + options_.portText + "\r\n" +
            "Settings: " + options_.settingsText + "\r\n" +
            "Enter sends: " + enter + "\r\n" +

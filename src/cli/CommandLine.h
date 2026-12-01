@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Command-line parsing (docs/PLAN.md, section 6.2; profiles and rules options come in M2-M4).
+// Command-line parsing (docs/PLAN.md, section 6.2).
 #pragma once
 
 #include "serial/Settings.h"
@@ -13,27 +13,43 @@ namespace winserial::cli
 
 enum class Action
 {
-    Dialog,    // no port: the settings dialog (as in 1.x)
-    Connect,   // a port (or --test-pipe) was given
-    ListPorts, // --list-ports
+    Dialog,        // no port or profile: the settings dialog (as in 1.x)
+    Connect,       // a port, a profile, or --test-pipe
+    ListPorts,     // --list-ports
     ShowHelp,
     ShowVersion,
-    CheckRules, // --check-rules
-    TestRules,  // --test-rules <text>
-    InitRules,  // --init-rules
+    CheckRules,    // --check-rules
+    TestRules,     // --test-rules <text>
+    InitRules,     // --init-rules
+    SaveProfile,   // --save <id> COM5 [options]
+    DeleteProfile, // --delete <id>
+    ListProfiles,  // --list
 };
 
 struct Options
 {
     Action action = Action::Dialog;
-    std::string port;     // "COM5" (normalized), empty with --test-pipe
-    std::string testPipe; // --test-pipe <name>: named pipe instead of a port (end-to-end tests)
+    std::string port;      // "COM5" (normalized) when a port was given
+    std::string profileId; // profile to open (Connect), save or delete
+    std::string name;      // --name (with --save)
+    std::string testPipe;  // --test-pipe <name>: named pipe instead of a port (end-to-end tests)
+
+    // Values from the command line. The *Given flags say which were typed: those override a
+    // profile's values; the rest come from the profile, or are the defaults below.
     serial::LineSettings settings;
-    bool echo = false;                                 // --echo: local echo (line mode)
-    serial::EnterMode enter = serial::EnterMode::Cr;   // --enter
-    bool highlight = true;                             // --no-highlight
+    bool baudGiven = false;
+    bool frameGiven = false;
+    bool flowGiven = false;
+    bool echo = false; // --echo: local echo (line mode)
+    bool echoGiven = false;
+    serial::EnterMode enter = serial::EnterMode::Cr; // --enter
+    bool enterGiven = false;
+    bool highlight = true; // --no-highlight
+    bool highlightGiven = false;
     std::vector<std::string> highlightSets{"default"}; // --highlight a,b
-    std::string testText;                              // --test-rules
+    bool highlightSetsGiven = false;
+
+    std::string testText; // --test-rules
 };
 
 struct ParseResult

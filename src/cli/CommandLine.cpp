@@ -3,6 +3,7 @@
 
 #include "serial/Link.h"
 
+#include <cctype>
 #include <optional>
 
 namespace winserial::cli
@@ -15,6 +16,19 @@ ParseResult Fail(std::string message)
     ParseResult r;
     r.error = std::move(message);
     return r;
+}
+
+// Profile ids: letters, digits, '.', '_', '-', and not a port name (config::IsValidProfileId).
+bool LooksLikeProfileId(const std::string &text)
+{
+    if (text.empty() || text.size() > 64 || text[0] == '-' || serial::LooksLikePortName(text))
+        return false;
+    for (char c : text)
+    {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '_' && c != '-')
+            return false;
+    }
+    return true;
 }
 
 // "a, b,,c" -> {"a", "b", "c"}
@@ -93,8 +107,10 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
     std::optional<std::string> target;
     std::optional<unsigned> baudFlag;
     std::optional<std::string> frameFlag;
-    bool sessionFlags = false;  // flags that only make sense with a port
-    bool highlightSets = false; // --highlight: with a port, --check-rules or --test-rules
+    bool sessionFlags = false; // flags that need a port or profile (or --save)
+    bool nameGiven = false;
+    const char *kOneAction = "use only one of --list-ports, --check-rules, --test-rules, --init-rules, --save, "
+                             "--delete, --list";
 
     for (size_t i = 0; i < args.size(); ++i)
     {
@@ -115,13 +131,14 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             special = Action::ShowHelp;
         else if (a == "-V" || a == "--version")
             special = Action::ShowVersion;
-        else if (a == "--list-ports" || a == "--check-rules" || a == "--init-rules")
+        else if (a == "--list-ports" || a == "--check-rules" || a == "--init-rules" || a == "--list")
         {
             const Action act = a == "--list-ports"    ? Action::ListPorts
                                : a == "--check-rules" ? Action::CheckRules
-                                                      : Action::InitRules;
+                               : a == "--init-rules"  ? Action::InitRules
+                                                      : Action::ListProfiles;
             if (!setSpecial(act))
-                return Fail("use only one of --list-ports, --check-rules, --test-rules, --init-rules");
+                return Fail(kOneAction);
         }
         else if (a == "--test-rules")
         {
@@ -129,8 +146,25 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             if (!v)
                 return Fail("--test-rules needs a text, e.g. --test-rules \"link down at 10.0.0.1\"");
             if (!setSpecial(Action::TestRules))
-                return Fail("use only one of --list-ports, --check-rules, --test-rules, --init-rules");
+                return Fail(kOneAction);
             o.testText = *v;
+        }
+        else if (a == "--save" || a == "--delete")
+        {
+            auto v = value();
+            if (!v || v->empty() || (*v)[0] == '-')
+                return Fail(a + " needs a profile id, e.g. " + a + " cb2-console");
+            if (!setSpecial(a == "--save" ? Action::SaveProfile : Action::DeleteProfile))
+                return Fail(kOneAction);
+            o.profileId = *v;
+        }
+        else if (a == "--name")
+        {
+            auto v = value();
+            if (!v || v->empty())
+                return Fail("--name needs a display name, e.g. --name \"CB2 console\"");
+            o.name = *v;
+            nameGiven = true;
         }
         else if (a == "--highlight")
         {
@@ -138,7 +172,7 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             o.highlightSets = v ? SplitList(*v) : std::vector<std::string>{};
             if (o.highlightSets.empty())
                 return Fail("--highlight needs rule set names, e.g. --highlight default,kernel");
-            highlightSets = true;
+            o.highlightSetsGiven = true;
         }
         else if (a == "-b" || a == "--baud")
         {
@@ -166,6 +200,7 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             if (!flow)
                 return Fail("--flow needs none, xonxoff or rtscts");
             o.settings.flow = *flow;
+            o.flowGiven = true;
             sessionFlags = true;
         }
         else if (a == "--enter")
@@ -175,16 +210,19 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             if (!enter)
                 return Fail("--enter needs cr, lf or crlf");
             o.enter = *enter;
+            o.enterGiven = true;
             sessionFlags = true;
         }
         else if (a == "--echo" || a == "--no-echo")
         {
             o.echo = a == "--echo";
+            o.echoGiven = true;
             sessionFlags = true;
         }
         else if (a == "--no-highlight")
         {
             o.highlight = false;
+            o.highlightGiven = true;
             sessionFlags = true;
         }
         else if (a == "--test-pipe")
@@ -197,56 +235,82 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
         else if (!a.empty() && a[0] == '-')
             return Fail("unknown option '" + a + "'");
         else if (target)
-            return Fail("only one port can be given ('" + *target + "' and '" + a + "')");
+            return Fail("only one port or profile can be given ('" + *target + "' and '" + a + "')");
         else
             target = a;
     }
 
-    if (special)
+    if (nameGiven && special != Action::SaveProfile)
+        return Fail("--name is used with --save");
+
+    // Actions that open nothing
+    if (special && *special != Action::SaveProfile)
     {
         if (target || sessionFlags || !o.testPipe.empty())
             return Fail("this option does not take a port or port settings");
-        if (highlightSets && *special != Action::CheckRules && *special != Action::TestRules)
-            return Fail("--highlight is used with a port, --check-rules or --test-rules");
+        if (o.highlightSetsGiven && *special != Action::CheckRules && *special != Action::TestRules)
+            return Fail("--highlight is used with a port, a profile, --save, --check-rules or --test-rules");
         o.action = *special;
         return {true, o, {}};
     }
 
-    bool baudGiven = false;
-    bool frameGiven = false;
+    // The target: a port ("COM5:9600") or a profile id ("cb2-console")
+    bool targetIsPort = false;
     if (target)
     {
-        if (!o.testPipe.empty())
-            return Fail("--test-pipe does not take a port");
         std::string error;
-        if (!ParsePortTarget(*target, o, &baudGiven, &frameGiven, &error))
+        if (ParsePortTarget(*target, o, &o.baudGiven, &o.frameGiven, &error))
+            targetIsPort = true;
+        else if (LooksLikeProfileId(*target))
+        {
+            if (special == Action::SaveProfile)
+                return Fail("--save needs a port, e.g. --save " + o.profileId + " COM5 --baud 115200");
+            o.profileId = *target;
+        }
+        else
             return Fail(error);
     }
     if (baudFlag)
     {
-        if (baudGiven && *baudFlag != o.settings.baud)
+        if (o.baudGiven && *baudFlag != o.settings.baud)
             return Fail("the baud rate is given twice with different values");
         o.settings.baud = *baudFlag;
+        o.baudGiven = true;
     }
     if (frameFlag)
     {
         serial::LineSettings parsed = o.settings;
         if (!serial::ParseFrame(*frameFlag, parsed))
             return Fail("invalid frame '" + *frameFlag + "' (e.g. 8N1, 7E1, 8N2)");
-        if (frameGiven && !(parsed == o.settings))
+        if (o.frameGiven && !(parsed == o.settings))
             return Fail("the frame is given twice with different values");
         o.settings = parsed;
-    }
-
-    if (!target && o.testPipe.empty())
-    {
-        if (sessionFlags)
-            return Fail("port settings need a port, e.g. winserial COM5 --baud 115200");
-        o.action = Action::Dialog; // --highlight sets also apply to the port chosen in the dialog
-        return {true, o, {}};
+        o.frameGiven = true;
     }
     if (auto problem = serial::CheckSettings(o.settings))
         return Fail(*problem);
+
+    if (special == Action::SaveProfile)
+    {
+        if (!targetIsPort)
+            return Fail("--save needs a port, e.g. --save " + o.profileId + " COM5 --baud 115200");
+        if (!o.testPipe.empty())
+            return Fail("--test-pipe is not saved in a profile");
+        if (o.highlightGiven)
+            return Fail("--no-highlight is not saved in a profile (use it when opening the profile)");
+        o.action = Action::SaveProfile;
+        return {true, o, {}};
+    }
+
+    if (targetIsPort && !o.testPipe.empty())
+        return Fail("--test-pipe does not take a port");
+    if (!target && o.testPipe.empty())
+    {
+        if (sessionFlags)
+            return Fail("port settings need a port or a profile, e.g. winserial COM5 --baud 115200");
+        o.action = Action::Dialog; // --highlight sets also apply to the port chosen in the dialog
+        return {true, o, {}};
+    }
     o.action = Action::Connect;
     return {true, o, {}};
 }
@@ -257,6 +321,7 @@ std::string UsageText()
            "  winserial                        Choose a port and settings in a dialog\n"
            "  winserial [options] COM5[:baud[:frame]]\n"
            "                                   Open a port, e.g. COM5, COM5:115200, COM5:9600:7E1\n"
+           "  winserial [options] <profile>    Open a saved profile; options override its values\n"
            "\n"
            "Options:\n"
            "  -b, --baud <n>          Baud rate (default 115200)\n"
@@ -271,6 +336,12 @@ std::string UsageText()
            "  --list-ports            List the COM ports with their names and USB ids\n"
            "  -V, --version           Show version\n"
            "  -h, --help              Show this help\n"
+           "\n"
+           "Profiles (%APPDATA%\\WinSerial\\profiles.json):\n"
+           "  winserial --save <id> COM5 [options] [--name \"<name>\"]\n"
+           "                                   Save a port and its settings as a profile\n"
+           "  winserial --list                 List profiles and recent connections\n"
+           "  winserial --delete <id>          Delete a profile\n"
            "\n"
            "Highlight rules (%APPDATA%\\WinSerial\\highlight.json, reloaded during a session):\n"
            "  winserial --init-rules             Create a commented starter file\n"

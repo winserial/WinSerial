@@ -89,6 +89,14 @@ int PortNumber(const std::string &portName)
     return (portName[3] != '0' && n >= 1 && n <= 255) ? n : 0;
 }
 
+bool LooksLikePortName(const std::string &text)
+{
+    return text.size() >= 4 && std::toupper(static_cast<unsigned char>(text[0])) == 'C' &&
+           std::toupper(static_cast<unsigned char>(text[1])) == 'O' &&
+           std::toupper(static_cast<unsigned char>(text[2])) == 'M' &&
+           std::isdigit(static_cast<unsigned char>(text[3]));
+}
+
 std::string DescribeOpenError(const std::string &portName, unsigned long code)
 {
     switch (code)

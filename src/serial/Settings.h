@@ -63,6 +63,11 @@ std::string FormatFrame(const LineSettings &settings); // "8N1", "5N1.5"
 std::optional<FlowControl> ParseFlowControl(std::string_view text); // none, xonxoff, rtscts
 std::string ToString(FlowControl flow);
 
+std::optional<Parity> ParseParity(std::string_view text); // none, odd, even, mark, space
+std::string ToString(Parity parity);
+std::optional<StopBits> ParseStopBits(std::string_view text); // 1, 1.5, 2
+std::string ToString(StopBits stopBits);
+
 std::optional<EnterMode> ParseEnterMode(std::string_view text); // cr, lf, crlf
 std::string ToString(EnterMode mode);                          // "cr", "lf", "crlf"
 std::string EnterBytes(EnterMode mode);                         // "\r", "\n", "\r\n"

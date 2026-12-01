@@ -10,6 +10,7 @@ add_executable(winserial_tests
     test_highlight.cpp
     test_line_mode.cpp
     test_port_list.cpp
+    test_profiles.cpp
     test_registry_settings.cpp
     test_rules.cpp
     test_settings.cpp
