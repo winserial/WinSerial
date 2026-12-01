@@ -73,13 +73,13 @@ TEST_CASE("User regex with its own groups maps to the right rule", "[rules]")
     a.style.fg = "blue";
     Rule b;
     b.name = "fc";
-    b.regex = R"(\bfc-[a-z]+\b)";
+    b.regex = R"(\bsvc-[a-z]+\b)";
     b.caseSensitive = true;
     b.style.fg = "cyan";
     const auto c = CompileRules({a, b});
     REQUIRE(c.errors.empty());
-    CHECK(Run(c, "count=5 fc-io FC-IO") ==
-          "\x1b[34mcount=5" + RST + " \x1b[36mfc-io" + RST + " FC-IO");
+    CHECK(Run(c, "count=5 svc-io SVC-IO") ==
+          "\x1b[34mcount=5" + RST + " \x1b[36msvc-io" + RST + " SVC-IO");
 }
 
 TEST_CASE("Invalid rules are skipped with an error, others still work", "[rules]")

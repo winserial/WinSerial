@@ -9,12 +9,16 @@ add_library(winserial_core STATIC
     app/Help.h
     app/OpenPlan.cpp
     app/OpenPlan.h
+    app/PickerFlow.cpp
+    app/PickerFlow.h
     app/ProfileCommands.cpp
     app/ProfileCommands.h
     app/RulesCommands.cpp
     app/RulesCommands.h
     app/RulesSource.cpp
     app/RulesSource.h
+    app/Session.cpp
+    app/Session.h
     cli/CommandLine.cpp
     cli/CommandLine.h
     config/HighlightConfig.cpp
@@ -25,8 +29,6 @@ add_library(winserial_core STATIC
     config/Migration.h
     config/Profiles.cpp
     config/Profiles.h
-    config/RegistrySettings.cpp
-    config/RegistrySettings.h
     console/Console.cpp
     console/Console.h
     console/InputReader.cpp
@@ -39,6 +41,16 @@ add_library(winserial_core STATIC
     highlight/Rules.h
     highlight/VtScanner.cpp
     highlight/VtScanner.h
+    picker/PickerLoop.cpp
+    picker/PickerLoop.h
+    picker/PickerModel.cpp
+    picker/PickerModel.h
+    picker/PickerView.cpp
+    picker/PickerView.h
+    picker/ProfileDialog.cpp
+    picker/ProfileDialog.h
+    picker/ProfileForm.cpp
+    picker/ProfileForm.h
     serial/LineMode.cpp
     serial/LineMode.h
     serial/Link.cpp
@@ -47,8 +59,6 @@ add_library(winserial_core STATIC
     serial/PortList.h
     serial/Settings.cpp
     serial/Settings.h
-    ui/Dialogs.cpp
-    ui/Dialogs.h
     util/Paths.cpp
     util/Paths.h
     util/Utf8.cpp

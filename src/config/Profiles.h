@@ -36,7 +36,7 @@ struct ProfileFile
     bool fileFound = false;
 };
 
-// Comments allowed; errors name the entry ("profiles[1] ('cb2'): ...").
+// Comments allowed; errors name the entry ("profiles[1] ('pi4'): ...").
 ProfileFile ParseProfiles(std::string_view json);
 ProfileFile LoadProfiles(const std::filesystem::path &path);
 std::string SerializeProfiles(const std::vector<Profile> &profiles);

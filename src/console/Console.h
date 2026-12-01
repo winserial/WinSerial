@@ -23,6 +23,8 @@ public:
     // Raw VT input for the session: no line editing, no echo, no Ctrl+C processing (Ctrl+C is
     // sent to the device); keys arrive as VT sequences.
     void EnableRawInput();
+    // Back to the saved input mode (e.g. while a dialog is open).
+    void RestoreInput();
 
 private:
     void *in_ = nullptr;
@@ -37,6 +39,14 @@ private:
 
 // True when stdin is an interactive console (not a pipe or file).
 bool StdinIsConsole();
+
+struct Size
+{
+    int cols = 80;
+    int rows = 24;
+};
+// The visible window size (the picker is drawn to fit it).
+Size GetSize();
 
 void SetTitle(std::string_view utf8);
 

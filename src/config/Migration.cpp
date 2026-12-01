@@ -9,19 +9,52 @@
 
 namespace winserial::config
 {
+namespace
+{
 
-serial::LineSettings ToLineSettings(const SerialConfig &cfg)
+void ReadValue(HKEY key, const wchar_t *name, std::uint32_t &value)
+{
+    DWORD data = 0;
+    DWORD size = sizeof(data);
+    DWORD type = 0;
+    if (::RegQueryValueExW(key, name, nullptr, &type, reinterpret_cast<BYTE *>(&data), &size) == ERROR_SUCCESS &&
+        type == REG_DWORD)
+        value = data;
+}
+
+} // namespace
+
+std::optional<LegacySettings> ReadLegacySettings(const wchar_t *key)
+{
+    HKEY h;
+    if (::RegOpenKeyExW(HKEY_CURRENT_USER, key, 0, KEY_READ, &h) != ERROR_SUCCESS)
+        return std::nullopt;
+    LegacySettings s;
+    ReadValue(h, L"Serial", s.Serial);
+    ReadValue(h, L"BaudRate", s.BaudRate);
+    ReadValue(h, L"WordLength", s.WordLength);
+    ReadValue(h, L"StopBit", s.StopBit);
+    ReadValue(h, L"Parity", s.Parity);
+    ReadValue(h, L"FlowControl", s.FlowControl);
+    ReadValue(h, L"EchoMode", s.EchoMode);
+    ::RegCloseKey(h);
+    return s;
+}
+
+serial::LineSettings ToLineSettings(const LegacySettings &legacy)
 {
     serial::LineSettings s;
-    s.baud = cfg.BaudRate;
-    s.dataBits = static_cast<int>(cfg.WordLength);
-    s.stopBits = cfg.StopBit == 1   ? serial::StopBits::OnePointFive
-                 : cfg.StopBit == 2 ? serial::StopBits::Two
-                                    : serial::StopBits::One;
-    s.parity = cfg.Parity == 1 ? serial::Parity::Odd : cfg.Parity == 2 ? serial::Parity::Even : serial::Parity::None;
-    s.flow = cfg.FlowControl == 1   ? serial::FlowControl::XonXoff
-             : cfg.FlowControl == 2 ? serial::FlowControl::RtsCts
-                                    : serial::FlowControl::None;
+    s.baud = legacy.BaudRate;
+    s.dataBits = static_cast<int>(legacy.WordLength);
+    s.stopBits = legacy.StopBit == 1   ? serial::StopBits::OnePointFive
+                 : legacy.StopBit == 2 ? serial::StopBits::Two
+                                       : serial::StopBits::One;
+    s.parity = legacy.Parity == 1   ? serial::Parity::Odd
+               : legacy.Parity == 2 ? serial::Parity::Even
+                                    : serial::Parity::None;
+    s.flow = legacy.FlowControl == 1   ? serial::FlowControl::XonXoff
+             : legacy.FlowControl == 2 ? serial::FlowControl::RtsCts
+                                       : serial::FlowControl::None;
     if (serial::CheckSettings(s))
     {
         // 1.x allowed 4, 9 and 10 data bits; keep the baud rate and flow control, use 8N1.
@@ -35,18 +68,13 @@ serial::LineSettings ToLineSettings(const SerialConfig &cfg)
 
 std::optional<RecentEntry> RecentFromRegistry(const wchar_t *key)
 {
-    HKEY h;
-    if (::RegOpenKeyExW(HKEY_CURRENT_USER, key, 0, KEY_READ, &h) != ERROR_SUCCESS)
-        return std::nullopt;
-    ::RegCloseKey(h);
-
-    const SerialConfig cfg = ReadSerialConfig(key);
-    if (cfg.Serial < 1 || cfg.Serial > 255)
+    const auto legacy = ReadLegacySettings(key);
+    if (!legacy || legacy->Serial < 1 || legacy->Serial > 255)
         return std::nullopt;
     RecentEntry e;
-    e.port = "COM" + std::to_string(cfg.Serial);
-    e.settings = ToLineSettings(cfg);
-    e.localEcho = cfg.EchoMode == 1;
+    e.port = "COM" + std::to_string(legacy->Serial);
+    e.settings = ToLineSettings(*legacy);
+    e.localEcho = legacy->EchoMode == 1;
     return e;
 }
 

@@ -1,8 +1,5 @@
-// SPDX-License-Identifier: Apache-2.0
-// Derived from SerialPortForWindowsTerminal by Zhou-zhi-peng
-// (https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal), with changes by wjdready.
-// Modified by winserial: English UI texts, keyword highlighting and echo mode fields,
-// version info from the build, UTF-8 source (was UTF-16), Visual Studio designer blocks removed.
+// SPDX-License-Identifier: MIT
+// WinSerial resources. UTF-8 source.
 #pragma code_page(65001)
 
 #include <winres.h>
@@ -15,36 +12,49 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 // Icon with the lowest ID is used as the application icon.
 IDI_WINSERIAL ICON "../../assets/icons/WinSerial.ico"
 
-IDD_SETTING_DIALOG DIALOGEX 0, 0, 260, 135
-STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Serial Port Settings"
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+// Connect / profile dialog. Opened from the picker with Enter on a port (connect), Ctrl+N (new),
+// Ctrl+E (edit) or Ctrl+S (new from a port or a recent entry), and first thing with --dialog
+// (connect). The "Save as profile" check box is off in connect mode (Connect, Cancel) and on in
+// profile mode (Save, Save & Connect, Cancel); see ProfileDialog.cpp.
+IDD_PROFILE DIALOGEX 0, 0, 300, 212
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "WinSerial"
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    LTEXT           "Port", IDC_STATIC, 5, 9, 45, 8, SS_RIGHT
-    COMBOBOX        IDC_COMBO_PORT, 55, 7, 195, 110, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Port:", -1, 10, 12, 78, 8
+    COMBOBOX        IDC_PF_PORT, 92, 10, 198, 120, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
 
-    LTEXT           "Baud Rate", IDC_STATIC, 5, 27, 45, 8, SS_RIGHT
-    COMBOBOX        IDC_COMBO_SPEED, 55, 25, 65, 110, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Parity", IDC_STATIC, 130, 27, 50, 8, SS_RIGHT
-    COMBOBOX        IDC_COMBO_PARITY, 185, 25, 65, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "S&ave as profile:", IDC_PF_SAVE_AS, 10, 31, 80, 10, WS_TABSTOP
+    EDITTEXT        IDC_PF_NAME, 92, 30, 198, 13, ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "Profile &ID:", IDC_PF_ID_LABEL, 10, 50, 78, 8, SS_NOTIFY
+    EDITTEXT        IDC_PF_ID, 92, 48, 140, 13, ES_AUTOHSCROLL | WS_TABSTOP
 
-    LTEXT           "Data Bits", IDC_STATIC, 5, 45, 45, 8, SS_RIGHT
-    COMBOBOX        IDC_COMBO_WORD, 55, 43, 65, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Flow Ctrl", IDC_STATIC, 130, 45, 50, 8, SS_RIGHT
-    COMBOBOX        IDC_COMBO_FLOW_CONTROL, 185, 43, 65, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Baud rate:", -1, 10, 74, 78, 8
+    COMBOBOX        IDC_PF_BAUD, 92, 72, 70, 150, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
+    RTEXT           "&Data bits:", -1, 165, 74, 55, 8
+    COMBOBOX        IDC_PF_DATABITS, 225, 72, 65, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-    LTEXT           "Stop Bits", IDC_STATIC, 5, 63, 45, 8, SS_RIGHT
-    COMBOBOX        IDC_COMBO_STOP, 55, 61, 65, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Echo Mode", IDC_STATIC, 130, 63, 50, 8, SS_RIGHT
-    COMBOBOX        IDC_COMBO_ECHO, 185, 61, 65, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Pa&rity:", -1, 10, 92, 78, 8
+    COMBOBOX        IDC_PF_PARITY, 92, 90, 70, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    RTEXT           "&Stop bits:", -1, 165, 92, 55, 8
+    COMBOBOX        IDC_PF_STOPBITS, 225, 90, 65, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-    LTEXT           "Highlight", IDC_STATIC, 110, 81, 70, 8, SS_RIGHT
-    COMBOBOX        IDC_COMBO_HIGHLIGHT, 185, 79, 65, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Flow control:", -1, 10, 110, 78, 8
+    COMBOBOX        IDC_PF_FLOW, 92, 108, 70, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    RTEXT           "&Enter sends:", -1, 165, 110, 55, 8
+    COMBOBOX        IDC_PF_ENTER, 225, 108, 65, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-    CONTROL         "", IDC_STATIC, "Static", SS_ETCHEDHORZ, 10, 102, 240, 1
+    AUTOCHECKBOX    "&Local echo (line mode, for devices that do not echo)", IDC_PF_ECHO, 92, 127, 198, 10, WS_TABSTOP
 
-    DEFPUSHBUTTON   "OK", IDOK, 165, 112, 40, 14
-    PUSHBUTTON      "Cancel", IDCANCEL, 210, 112, 40, 14
+    LTEXT           "&Highlight sets:", IDC_PF_HIGHLIGHT_LABEL, 10, 145, 78, 8, SS_NOTIFY
+    EDITTEXT        IDC_PF_HIGHLIGHT, 92, 143, 198, 13, ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "Rule sets from highlight.json, comma separated (winserial --check-rules lists them).", -1, 92, 159, 198, 16
+
+    LTEXT           "", IDC_PF_ERROR, 10, 178, 280, 9
+    PUSHBUTTON      "Sa&ve", IDC_PF_SAVE, 125, 192, 50, 14, WS_TABSTOP
+    DEFPUSHBUTTON   "Save && C&onnect", IDOK, 180, 192, 62, 14, WS_TABSTOP
+    PUSHBUTTON      "Cancel", IDCANCEL, 247, 192, 43, 14, WS_TABSTOP
 END
 
 VS_VERSION_INFO VERSIONINFO
@@ -74,10 +84,4 @@ BEGIN
     BEGIN
         VALUE "Translation", 0x409, 1200
     END
-END
-
-STRINGTABLE
-BEGIN
-    IDS_APP_TITLE   "WinSerial"
-    IDC_WINSERIAL   "WINSERIAL"
 END

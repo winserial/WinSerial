@@ -13,7 +13,8 @@ namespace winserial::cli
 
 enum class Action
 {
-    Dialog,        // no port or profile: the settings dialog (as in 1.x)
+    Picker,        // no port or profile: the picker (profiles, ports, recent)
+    Dialog,        // --dialog: the profile dialog first, as WinSerial 1.x started
     Connect,       // a port, a profile, or --test-pipe
     ListPorts,     // --list-ports
     ShowHelp,
@@ -28,7 +29,7 @@ enum class Action
 
 struct Options
 {
-    Action action = Action::Dialog;
+    Action action = Action::Picker;
     std::string port;      // "COM5" (normalized) when a port was given
     std::string profileId; // profile to open (Connect), save or delete
     std::string name;      // --name (with --save)

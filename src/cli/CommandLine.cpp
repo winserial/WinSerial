@@ -109,6 +109,8 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
     std::optional<std::string> frameFlag;
     bool sessionFlags = false; // flags that need a port or profile (or --save)
     bool nameGiven = false;
+    bool dialog = false; // --dialog
+    bool picker = false; // --picker (tests)
     const char *kOneAction = "use only one of --list-ports, --check-rules, --test-rules, --init-rules, --save, "
                              "--delete, --list";
 
@@ -153,16 +155,20 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
         {
             auto v = value();
             if (!v || v->empty() || (*v)[0] == '-')
-                return Fail(a + " needs a profile id, e.g. " + a + " cb2-console");
+                return Fail(a + " needs a profile id, e.g. " + a + " pi4-console");
             if (!setSpecial(a == "--save" ? Action::SaveProfile : Action::DeleteProfile))
                 return Fail(kOneAction);
             o.profileId = *v;
         }
+        else if (a == "--dialog")
+            dialog = true;
+        else if (a == "--picker")
+            picker = true; // end-to-end tests: the picker with --test-pipe
         else if (a == "--name")
         {
             auto v = value();
             if (!v || v->empty())
-                return Fail("--name needs a display name, e.g. --name \"CB2 console\"");
+                return Fail("--name needs a display name, e.g. --name \"Pi4 console\"");
             o.name = *v;
             nameGiven = true;
         }
@@ -242,6 +248,14 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
 
     if (nameGiven && special != Action::SaveProfile)
         return Fail("--name is used with --save");
+    if ((dialog || picker) && (special || target || sessionFlags))
+        return Fail("--dialog does not take a port, a profile or another action");
+    if (picker)
+    {
+        // Hidden, for end-to-end tests: the picker, opening the test pipe whatever is chosen.
+        o.action = dialog ? Action::Dialog : Action::Picker;
+        return {true, o, {}};
+    }
 
     // Actions that open nothing
     if (special && *special != Action::SaveProfile)
@@ -254,7 +268,7 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
         return {true, o, {}};
     }
 
-    // The target: a port ("COM5:9600") or a profile id ("cb2-console")
+    // The target: a port ("COM5:9600") or a profile id ("pi4-console")
     bool targetIsPort = false;
     if (target)
     {
@@ -308,7 +322,8 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
     {
         if (sessionFlags)
             return Fail("port settings need a port or a profile, e.g. winserial COM5 --baud 115200");
-        o.action = Action::Dialog; // --highlight sets also apply to the port chosen in the dialog
+        // --highlight sets also apply to the port chosen in the picker or the dialog
+        o.action = dialog ? Action::Dialog : Action::Picker;
         return {true, o, {}};
     }
     o.action = Action::Connect;
@@ -318,7 +333,8 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
 std::string UsageText()
 {
     return "Usage:\n"
-           "  winserial                        Choose a port and settings in a dialog\n"
+           "  winserial                        Choose a profile, a port or a recent connection\n"
+           "  winserial --dialog               Start with the profile dialog (as WinSerial 1.x)\n"
            "  winserial [options] COM5[:baud[:frame]]\n"
            "                                   Open a port, e.g. COM5, COM5:115200, COM5:9600:7E1\n"
            "  winserial [options] <profile>    Open a saved profile; options override its values\n"

@@ -45,8 +45,8 @@ TEST_CASE("Config: parses rule sets with comments and both style forms", "[confi
     auto cfg = ParseHighlightConfig(R"({
       // comment
       "ruleSets": {
-        "cb2": [
-          { "name": "fc", "regex": "\\bfc-[a-z]+\\b", "caseSensitive": true, "style": "cyan" },
+        "pi4": [
+          { "name": "svc", "regex": "\\bsvc-[a-z]+\\b", "caseSensitive": true, "style": "cyan" },
           { "name": "err", "keywords": ["ERR", "CRIT"], "style": { "fg": "white", "bg": "red", "bold": true } },
           { "keywords": ["x"], "style": { "fg": 208 }, "enabled": false }
         ]
@@ -54,19 +54,19 @@ TEST_CASE("Config: parses rule sets with comments and both style forms", "[confi
     })");
     REQUIRE(cfg.errors.empty());
     CHECK(cfg.warnings.empty());
-    const auto &cb2 = cfg.ruleSets.sets.at("cb2");
-    REQUIRE(cb2.size() == 3);
-    CHECK(cb2[0].regex == "\\bfc-[a-z]+\\b");
-    CHECK(cb2[0].caseSensitive);
-    CHECK(cb2[0].style.fg == "cyan");
-    CHECK(cb2[1].keywords == std::vector<std::string>{"ERR", "CRIT"});
-    CHECK(cb2[1].style.bg == "red");
-    CHECK(cb2[1].style.bold);
-    CHECK(cb2[2].name == "cb2[2]"); // generated name
-    CHECK(cb2[2].style.fg == "208");
-    CHECK_FALSE(cb2[2].enabled);
+    const auto &pi4 = cfg.ruleSets.sets.at("pi4");
+    REQUIRE(pi4.size() == 3);
+    CHECK(pi4[0].regex == "\\bsvc-[a-z]+\\b");
+    CHECK(pi4[0].caseSensitive);
+    CHECK(pi4[0].style.fg == "cyan");
+    CHECK(pi4[1].keywords == std::vector<std::string>{"ERR", "CRIT"});
+    CHECK(pi4[1].style.bg == "red");
+    CHECK(pi4[1].style.bold);
+    CHECK(pi4[2].name == "pi4[2]"); // generated name
+    CHECK(pi4[2].style.fg == "208");
+    CHECK_FALSE(pi4[2].enabled);
     // "default" still available, listed first
-    CHECK(cfg.ruleSets.order == std::vector<std::string>{"default", "cb2"});
+    CHECK(cfg.ruleSets.order == std::vector<std::string>{"default", "pi4"});
 }
 
 TEST_CASE("Config: a file 'default' replaces the built-in one", "[config]")
@@ -213,11 +213,11 @@ TEST_CASE("ParseCommandLine: rules options", "[cli]")
     CHECK_FALSE(cli::ParseCommandLine({"--check-rules", "--init-rules"}).ok);
 }
 
-TEST_CASE("ParseCommandLine: --highlight with the dialog, not with other actions", "[cli]")
+TEST_CASE("ParseCommandLine: --highlight with the picker, not with other actions", "[cli]")
 {
     auto d = cli::ParseCommandLine({"--highlight", "default,kernel"});
     REQUIRE(d.ok);
-    CHECK(d.options.action == cli::Action::Dialog);
+    CHECK(d.options.action == cli::Action::Picker);
     CHECK(d.options.highlightSets == std::vector<std::string>{"default", "kernel"});
     CHECK_FALSE(cli::ParseCommandLine({"--list-ports", "--highlight", "x"}).ok);
     CHECK_FALSE(cli::ParseCommandLine({"--init-rules", "--highlight", "x"}).ok);
