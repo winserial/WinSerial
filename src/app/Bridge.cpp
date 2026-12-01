@@ -22,7 +22,7 @@ namespace asio = boost::asio;
 std::chrono::milliseconds FlushDelay(const std::optional<serial::LineSettings> &settings)
 {
     if (!settings)
-        return std::chrono::milliseconds(10);
+        return std::chrono::milliseconds(50);
     const double ms = serial::CharTimeMicroseconds(*settings) * 16 / 1000.0;
     return std::chrono::milliseconds(std::clamp(static_cast<long long>(std::ceil(ms)), 20LL, 200LL));
 }

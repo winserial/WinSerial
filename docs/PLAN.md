@@ -471,7 +471,8 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
       `LineColorizer` are gone; the built-in `default` set has the same keywords and colors.
 - [x] Flush delay by baud rate (`app::FlushDelay`): 16 character times, **at least 20 ms** (not
       WinSSH's 10 ms: USB adapters send partial packets on a timer, FTDI's latency timer is 16 ms),
-      at most 200 ms; 10 ms for the test pipe.
+      at most 200 ms; 50 ms for the test pipe (10 ms made `e2e-highlight` flaky on CI: the
+      PowerShell fake device can pause longer than that between two writes).
 - [x] The highlighter always exists: `--no-highlight` starts it switched off and `Ctrl+] f` turns it
       on (WinSSH says "not available" there). `Ctrl+] i` shows the sets and "paused: full-screen app".
 - [x] `highlight.json` in `%APPDATA%\WinSerial` (`WINSERIAL_CONFIG_DIR`), reloaded every second;

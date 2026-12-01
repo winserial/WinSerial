@@ -31,5 +31,5 @@ TEST_CASE("flush delay follows the baud rate", "[bridge]")
     CHECK(FlushDelay(s) == milliseconds(134));
     s.baud = 50;
     CHECK(FlushDelay(s) == milliseconds(200));
-    CHECK(FlushDelay(std::nullopt) == milliseconds(10)); // test pipe
+    CHECK(FlushDelay(std::nullopt) == milliseconds(50)); // test pipe
 }
