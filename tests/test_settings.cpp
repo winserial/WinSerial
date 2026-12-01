@@ -169,3 +169,14 @@ TEST_CASE("link: a port that does not exist", "[link]")
     CHECK(link == nullptr);
     CHECK(error == "COM5: data bits must be 5, 6, 7 or 8");
 }
+
+TEST_CASE("settings: character time", "[settings]")
+{
+    LineSettings s; // 115200 8N1: 10 bits
+    CHECK(CharTimeMicroseconds(s) > 86.8);
+    CHECK(CharTimeMicroseconds(s) < 86.9);
+    s.baud = 9600;
+    s.parity = Parity::Even;
+    s.stopBits = StopBits::Two; // 12 bits
+    CHECK(CharTimeMicroseconds(s) == 1250.0);
+}

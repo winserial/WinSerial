@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "description": "Serial port terminal for Windows, built to run as a Windows Terminal tab",
   "dependencies": [
-    "boost-asio"
+    "boost-asio",
+    "nlohmann-json",
+    "pcre2"
   ],
   "features": {
     "tests": {

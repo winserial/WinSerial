@@ -3,11 +3,15 @@
 #include "Version.h"
 #include "app/Bridge.h"
 #include "app/Help.h"
+#include "app/RulesCommands.h"
+#include "app/RulesSource.h"
 #include "cli/CommandLine.h"
 #include "config/RegistrySettings.h"
 #include "console/Console.h"
 #include "console/InputReader.h"
 #include "console/OutputWriter.h"
+#include "config/HighlightConfig.h"
+#include "highlight/Highlighter.h"
 #include "serial/Link.h"
 #include "serial/PortList.h"
 #include "ui/Dialogs.h"
@@ -82,14 +86,23 @@ int RunSession(boost::asio::io_context &io, serial::Link &link, const Options &o
     console::OutputWriter output;
     output.Write(winserial::app::BannerText(link.Name(), settings));
 
+    // Rules from highlight.json (built-in ones without it). The highlighter always exists, so
+    // Ctrl+] f can turn it on after --no-highlight.
+    winserial::app::RulesSource rules(winserial::config::HighlightConfigPath(), o.highlightSets);
+    const auto loaded = rules.Load();
+    for (const auto &m : loaded.messages)
+        output.Write("[winserial] highlight " + m + "\r\n");
+    winserial::highlight::Highlighter highlighter(loaded.compiled.matcher, loaded.compiled.styles);
+    highlighter.SetEnabled(o.highlight);
+
     winserial::app::SessionOptions so;
     so.portText = PortText(link);
     so.settingsText = settings;
     so.echo = o.echo;
     so.enter = o.enter;
-    so.highlight = o.highlight;
+    so.flushDelay = winserial::app::FlushDelay(o.testPipe.empty() ? std::optional(o.settings) : std::nullopt);
 
-    winserial::app::Bridge bridge(io, link, output, so);
+    winserial::app::Bridge bridge(io, link, output, highlighter, &rules, so);
     console::InputReader input;
     const auto end = bridge.Run(input);
     output.Flush();
@@ -186,6 +199,12 @@ int Run(int argc, wchar_t *argv[])
         return ListPorts();
     case winserial::cli::Action::Connect:
         return Connect(o);
+    case winserial::cli::Action::CheckRules:
+        return winserial::app::RunCheckRules(o);
+    case winserial::cli::Action::TestRules:
+        return winserial::app::RunTestRules(o);
+    case winserial::cli::Action::InitRules:
+        return winserial::app::RunInitRules();
     case winserial::cli::Action::Dialog:
         return RunDialog();
     }

@@ -4,7 +4,6 @@
 #pragma once
 
 #include "app/EscapeKeys.h"
-#include "highlight/Colorize.h"
 #include "serial/LineMode.h"
 #include "serial/Settings.h"
 
@@ -24,6 +23,11 @@ class InputReader;
 class OutputWriter;
 } // namespace winserial::console
 
+namespace winserial::highlight
+{
+class Highlighter;
+}
+
 namespace winserial::serial
 {
 class Link;
@@ -31,15 +35,24 @@ class Link;
 
 namespace winserial::app
 {
+class RulesSource;
 
 struct SessionOptions
 {
-    std::string portText; // "COM6 (Prolific USB-to-Serial Comm Port)", shown by Ctrl+] i
+    std::string portText;     // "COM6 (Prolific USB-to-Serial Comm Port)", shown by Ctrl+] i
     std::string settingsText; // "115200 8N1"
     bool echo = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
-    bool highlight = true;
+    // How long to wait for more data before showing a held-back partial line (FlushDelay()).
+    std::chrono::milliseconds flushDelay{10};
 };
+
+// Wait before showing a partial line, so a keyword split across two reads is still matched:
+// long enough for 16 more characters at this baud rate, at least 20 ms and at most 200 ms.
+// The 20 ms floor covers USB adapters that send partial packets on a timer (FTDI's latency timer
+// is 16 ms by default). 115200 baud -> 20 ms, 9600 -> 20 ms, 1200 -> 134 ms.
+// No settings (test pipe): 10 ms, as in WinSSH.
+std::chrono::milliseconds FlushDelay(const std::optional<serial::LineSettings> &settings);
 
 class Bridge
 {
@@ -50,14 +63,16 @@ public:
         Lost,     // read or write error (port unplugged, pipe closed); see Error()
     };
 
-    Bridge(boost::asio::io_context &io, serial::Link &link, console::OutputWriter &output, SessionOptions options);
+    // `highlighter` is always given (it may be switched off); `rules`, if set, is checked every
+    // second and the highlighter gets the new rules when the file changes.
+    Bridge(boost::asio::io_context &io, serial::Link &link, console::OutputWriter &output,
+           highlight::Highlighter &highlighter, RulesSource *rules, SessionOptions options);
 
     // Runs the event loop until the session ends.
     End Run(console::InputReader &input);
     const std::string &Error() const { return error_; }
 
-    // Time to wait for more data before showing a partial line (1.x: 50 ms).
-    static constexpr std::chrono::milliseconds kFlushDelay{50};
+    static constexpr std::chrono::milliseconds kRulesCheckInterval{1000};
 
 private:
     void ReadDevice();
@@ -69,17 +84,22 @@ private:
     void WriteScreen(std::string_view bytes);
     void WriteLocal(const std::string &text); // status text, on its own line
     void FlushPending();
+    void ScheduleRulesCheck();
+    void ReloadRules();
     void Finish(End end, std::string error);
     std::string InfoText() const;
+    std::string SetsText() const; // "default,kernel"
 
     boost::asio::io_context &io_;
     serial::Link &link_;
     console::OutputWriter &output_;
+    highlight::Highlighter &highlighter_;
+    RulesSource *rules_;
     SessionOptions options_;
     EscapeKeys escape_;
     serial::LineMode lineMode_;
-    highlight::LineColorizer colorizer_;
     boost::asio::steady_timer flushTimer_;
+    boost::asio::steady_timer rulesTimer_;
     std::optional<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>> work_;
 
     std::array<char, 4096> readBuffer_{};

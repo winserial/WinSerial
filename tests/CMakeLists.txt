@@ -2,14 +2,16 @@
 find_package(Catch2 3 CONFIG REQUIRED)
 
 add_executable(winserial_tests
-    test_colorize.cpp
     test_command_line.cpp
+    test_config.cpp
     test_console.cpp
     test_escape_keys.cpp
     test_help.cpp
+    test_highlight.cpp
     test_line_mode.cpp
     test_port_list.cpp
     test_registry_settings.cpp
+    test_rules.cpp
     test_settings.cpp
     test_utf8.cpp
 )
