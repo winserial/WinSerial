@@ -165,9 +165,11 @@ std::string SuggestId(const std::string &nameOrPort, const std::vector<config::P
     for (char c : Trim(nameOrPort))
     {
         const unsigned char u = static_cast<unsigned char>(c);
-        const char out = (std::isalnum(u) || c == '.' || c == '_' || c == '-') ? c : '-';
+        const char out = (std::isalnum(u) || c == '.' || c == '_' || c == '-')
+                             ? static_cast<char>(std::tolower(u))
+                             : '-';
         if (out == '-' && !base.empty() && base.back() == '-')
-            continue; // "CB2 - lab" -> "CB2-lab"
+            continue; // "Pi4 - lab" -> "Pi4-lab"
         base += out;
     }
     while (!base.empty() && base.front() == '-')
@@ -179,7 +181,7 @@ std::string SuggestId(const std::string &nameOrPort, const std::vector<config::P
     if (base.empty())
         base = "port";
     if (serial::LooksLikePortName(base))
-        base = "port-" + base; // "COM5" is a port, not an id
+        base = "port-" + base; // "com5" is a port on the command line, not an id
     std::string id = base;
     for (int n = 2; config::FindProfile(existing, id); ++n)
         id = base + "-" + std::to_string(n);

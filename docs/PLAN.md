@@ -43,9 +43,9 @@ Sources compared (2026-12-01):
 | # | Where | Problem |
 |---|---|---|
 | B1 | `DoStreamToStream` | A read error on the port (USB-UART unplugged, device reset on USB CDC) prints `error : ...` and stops the serial read chain. The keyboard chain keeps `io_context` alive, so the tab hangs and must be closed. No reconnect. |
-| B2 | `ColorizeString` | 4 `std::regex_replace` passes over raw bytes: can match inside escape sequences or inside an earlier pass's color codes, and resets with `ESC[0m`, which wipes the device's own colors (e.g. systemd/journal output on a CB2 UART console). `std::regex` is ~100× slower than PCRE2 JIT (WinSSH benchmark: 0.4 MB/s vs 42 MB/s) and can overflow the stack on long lines. |
+| B2 | `ColorizeString` | 4 `std::regex_replace` passes over raw bytes: can match inside escape sequences or inside an earlier pass's color codes, and resets with `ESC[0m`, which wipes the device's own colors (e.g. systemd/journal output on a Linux board UART console). `std::regex` is ~100× slower than PCRE2 JIT (WinSSH benchmark: 0.4 MB/s vs 42 MB/s) and can overflow the stack on long lines. |
 | B3 | Line buffer + 50 ms debounce | Every echo of a typed key waits up to 50 ms. A line split by the debounce flush is colored in two halves, so a keyword across the split is missed. |
-| B4 | `Ctrl+A` prefix | Collides with "start of line" in bash/readline and with screen/tmux, which are used over serial consoles too (CB2 UART, Linux boards). |
+| B4 | `Ctrl+A` prefix | Collides with "start of line" in bash/readline and with screen/tmux, which are used over serial consoles too (Linux boards). |
 | B5 | `Ctrl+A, Ctrl+X` | `MessageBoxW` from inside an asio callback, then `exit(0)`: the console mode is never restored. |
 | B6 | Settings dialog | Data bits 4, 9, 10 are offered but Windows only accepts 5–8; stop bits 1.5 only works with 5 data bits; no 230400 / 460800 / 921600 in the list. Errors only show after the dialog closes. |
 | B7 | Port list | Names come from `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM` (`Silabser0 (COM5)`), not the friendly name (`Silicon Labs CP210x USB to UART Bridge (COM5)`). |
@@ -166,8 +166,8 @@ main thread (io_context)                                  input thread
 
 ```json
 {
-  "id": "cb1-debug",
-  "name": "CB1 debug UART",
+  "id": "lab-debug",
+  "name": "Lab debug UART",
   "port": "COM5",
   "match": { "usb": "10C4:EA60", "serial": "0001" },
   "baud": 115200,
@@ -180,7 +180,7 @@ main thread (io_context)                                  input thread
   "localEcho": false,
   "enter": "cr",
   "pasteDelayMs": 0,
-  "highlight": ["default", "cb1"],
+  "highlight": ["default", "lab"],
   "autoReconnect": true,
   "log": { "enabled": false, "timestamps": true },
   "screenTimestamps": false,
@@ -267,8 +267,8 @@ Exit codes: 0 normal (`Ctrl+] x`), 1 error, 2 usage, 255 port could not be opene
  WinSerial — select a port                                  Filter: cp210_
 
   PROFILES
-  > CB1 debug UART        COM5  115200 8N1                   [default,cb1]
-    CB2 console           COM7  115200 8N1
+  > Lab debug UART        COM5  115200 8N1                   [default,lab]
+    Pi4 console           COM7  115200 8N1
 
   PORTS
     COM5   Silicon Labs CP210x USB to UART Bridge            in profile
@@ -281,13 +281,17 @@ Exit codes: 0 normal (`Ctrl+] x`), 1 error, 2 usage, 255 port could not be opene
 ```
 
 - Ports section refreshes every second (hot plug), like the old dialog's `WM_DEVICECHANGE`.
-- Enter on a port: open with that port's last settings from history, else 115200 8N1 (D9).
+- Enter on a profile: open it; on a recent entry: open it as last time; on a port: the connect
+  dialog, filled with that port's last settings from history, else 115200 8N1 (D9).
 - Filter `COM5:115200` + Enter: quick open.
-- `Ctrl+N` / `Ctrl+E` / `Ctrl+S` open the Win32 dialog: **Name**, **Profile ID** (follows the name),
-  **Port** (combo with friendly names, editable), **Baud** (editable combo incl. 230400–921600),
+- `Ctrl+N` / `Ctrl+E` / `Ctrl+S` open the Win32 dialog in profile mode, Enter on a port and
+  `--dialog` in connect mode: **Port** (combo with friendly names, editable), **Save as profile**
+  (off in connect mode, on in profile mode) with **Name** (follows the port) and **Profile ID**
+  (follows the name), **Baud** (editable combo incl. 230400–921600),
   **Data bits** (5–8), **Parity**, **Stop bits** (1.5 only with 5 data bits), **Flow control**,
   **Enter sends**, **Local echo**, **Highlight sets**, **Auto-reconnect**, **Log**, **Timestamps**,
-  **Commands after opening**. Buttons: Connect / Save / Save & Connect / Cancel. Validation inside
+  **Commands after opening**. Buttons: Connect / Cancel (connect mode), Save / Save & Connect /
+  Cancel (profile mode). Validation inside
   the dialog (fixes B6).
 - Option (D10): `winserial --dialog` (or a setting) keeps the 1.x "dialog first" start for users
   who prefer it.
@@ -348,7 +352,7 @@ delay, paste throttle timing.
   (PowerShell) on the other end that echoes, prints colored log lines, and closes/reopens the pipe
   to test reconnect. Scripts: basic session, highlight, custom rules + reload, local echo, log,
   timestamps, on-connect, reconnect, picker, quick open.
-- Hardware (manual, per release): a USB-UART with TX–RX loopback, a CB1 debug UART, a CB2 console
+- Hardware (manual, per release): a USB-UART with TX–RX loopback, an MCU board debug UART, a Linux board console
   (colors kept, `less`/`vi` not broken), unplug/replug for reconnect, 921600 baud long log dump.
 
 ---
@@ -367,7 +371,7 @@ All proposals below were accepted; D7 was changed to "relicense to MIT" (9.1).
 | D6 | `highlight.json` | own file vs shared with WinSSH | **own file, same format** (rules can be copied) |
 | D7 | License | WinSerial Apache-2.0 (fork of SerialPortForWindowsTerminal); WinSSH MIT | **Project license MIT; files that contain upstream code stay Apache-2.0** (9.1) |
 | D8 | Port identity | COM name only vs optional USB VID:PID(+serial) match | COM name in M3; USB match in M5 if renumbering is a real problem |
-| D9 | Enter on a port in the picker | open with last/default settings vs open the dialog | **open** (dialog via `Ctrl+E`) |
+| D9 | Enter on a port in the picker | open with last/default settings vs open the dialog | **connect dialog** first, filled with the last settings (changed in M3 PR 2 after a manual test: opening a port straight away hid the settings) |
 | D10 | 1.x "dialog first" start | keep as `--dialog` / setting vs drop | Keep as `--dialog` (cheap: same dialog) |
 | D11 | Extra serial features in 2.0 | break, DTR/RTS, paste delay, `enter`, in-session settings (`Ctrl+] p`), hex view | All but hex view in 2.0; hex view in backlog |
 
@@ -428,7 +432,7 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
       still per-machine (M4), ships both license texts.
 - [x] Tested locally: 14 CTest tests pass; `package.ps1 -Version 2.0.0-rc0` built the zip, the
       installer and `SHA256SUMS.txt`.
-- [x] Manual check (2026-12-01) on the CB2 E13F8 debug UART, 115200 baud: dialog, session
+- [x] Manual check (2026-12-01) on a Linux board debug UART, 115200 baud: dialog, session
       (`ls`, `lsblk`, `ifconfig` with highlighting), all `Ctrl+A` keys, several restarts.
 - [ ] CI on the PR.
 - **Done when:** CI green on a PR; the exe behaves exactly like 1.7.2; runs on a clean PC without VC++ redist.
@@ -455,7 +459,7 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
       buffering at all. The typing lag with highlighting on goes away in M2.
 - [x] Tests: 61 CTest tests (unit tests for settings, link, port list, line mode, CLI, escape keys,
       console; 4 e2e scripts against `tests/e2e/fake-device.ps1`: basic session, local echo +
-      CR LF, port lost, missing port). `tests/e2e/device/basic-shell.txt` passed on the CB2 E13F8
+      CR LF, port lost, missing port). `tests/e2e/device/basic-shell.txt` passed on a Linux board
       debug UART (COM3, FTDI, 115200): echo, highlighting, Ctrl+C, `Ctrl+] i`, `Ctrl+] x`.
 - [x] Manual (2026-12-01): USB adapter unplugged during a session on COM3 → "[winserial] connection
       to COM3 lost: The I/O operation has been aborted ...", no hang. Since then the errors
@@ -482,11 +486,11 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
 - [x] Tests: 95 CTest tests. New e2e scripts: `highlight` (keyword split 5 ms apart, device colors,
       alternate screen), `custom-rules` (file `default` replaces built-ins, reload), `no-highlight`
       (`Ctrl+] f` on). `run.ps1`: per-script settings folder, `#! config:`, `${CONFIG}`.
-- [x] On the CB2 E13F8 (COM3): `tests/e2e/device/highlight-shell.txt` (keyword inside the device's
+- [x] On a Linux board (COM3): `tests/e2e/device/highlight-shell.txt` (keyword inside the device's
       colors, alternate screen, highlighting back after it) and `basic-shell.txt` pass.
-      Found: GNU less on the CB2 serial console does not switch to the alternate screen (TERM has
+      Found: GNU less on the board serial console does not switch to the alternate screen (TERM has
       no `smcup`), so its text is highlighted; that is expected, not a bug.
-- **Done when:** CB2 console colors kept; `vi`/`less` not broken; keywords split across reads still colored.
+- **Done when:** Device console colors kept; `vi`/`less` not broken; keywords split across reads still colored.
 
 ### M3 — Profiles, history, picker, dialog
 
@@ -512,7 +516,7 @@ Two PRs, like WinSSH's M4.
       Banner and title show the profile name; `Ctrl+] i` shows the profile.
 - [x] Tests: 109 CTest tests (profiles, history, plan, migration with a test Registry key, CLI);
       e2e `profile-session` (`#! before: --save ...` in `run.ps1`, profile settings over the test
-      pipe, `expect-file` on profiles.json) and `no-profile`. On the CB2 E13F8: a profile for COM3
+      pipe, `expect-file` on profiles.json) and `no-profile`. On a Linux board: a profile for COM3
       opened, `basic-shell` steps passed, history recorded with the profile id. `docs/profiles.md`.
 
 **PR 2 — picker and dialog (done):**
@@ -524,13 +528,17 @@ Two PRs, like WinSSH's M4.
       the selected port), `Ctrl+E`/`F2` edit, `Ctrl+S` save a port or recent entry as a profile,
       `Delete` with confirmation, Esc clears the filter then quits. Quick open: `COM5:9600[:7E1]`
       + Enter, or a port that matches nothing (D9).
-- [x] Enter on a port uses the settings it had the last time it was opened without a profile
-      (history), else 115200 8N1.
-- [x] Win32 profile dialog (`picker/ProfileDialog`, `ProfileForm`): Name, Profile ID (follows the
-      name), Port (driver names, editable, refreshed on `WM_DEVICECHANGE`), Baud rate, Data bits
-      (5-8), Parity, Stop bits, Flow control, Enter sends, Local echo, Highlight sets; validation in
-      the dialog (fixes B6); Connect / Save / Save & Connect / Cancel; placement and focus as in WinSSH.
-- [x] `--dialog` (D10): the new-profile dialog first, filled with the last connection; Cancel quits.
+- [x] Enter on a port opens the connect dialog, filled with the settings it had the last time it
+      was opened without a profile (history), else 115200 8N1. Enter on a profile or a recent entry
+      opens it directly.
+- [x] Win32 dialog (`picker/ProfileDialog`, `ProfileForm`) with two modes. Port first (driver
+      names, editable, refreshed on `WM_DEVICECHANGE`), then **Save as profile** with Name (follows
+      the port) and Profile ID (follows the name, lower case, `port-com3` for a port name), Baud
+      rate, Data bits (5-8), Parity, Stop bits, Flow control, Enter sends, Local echo, Highlight
+      sets; validation in the dialog (fixes B6). Connect mode: Save as profile off, Connect /
+      Cancel. Profile mode: Save as profile on, Save / Save & Connect / Cancel (unchecked: Connect
+      without saving). Placement and focus as in WinSSH.
+- [x] `--dialog` (D10): the connect dialog first, filled with the last connection; Cancel quits.
 - [x] The 1.x settings dialog (`ui/Dialogs`, `IDD_SETTING_DIALOG`) and `config/RegistrySettings` are
       gone; `config/Migration` reads the 1.x values itself. With them the last files with
       upstream (Apache-2.0) code are gone (9.1): every source file is MIT now.
@@ -538,10 +546,10 @@ Two PRs, like WinSSH's M4.
 - [x] Tests: 127 CTest tests (picker model and view, form, CLI); e2e `picker` (filter, no match,
       delete with confirm/cancel, open a profile), `picker-quick` (quick open, type-ahead keys reach
       the session), `picker-quit` (hidden `--picker` flag + `--test-pipe` for CI). On the PC with the
-      CB2: picker shows COM3 (FTDI, serial DK0ICFCN), COM6, two Bluetooth ports; opening the CB2
-      profile from the picker opened COM3 and recorded history (the CB2 console was at its login
+      board: picker shows COM3 (FTDI, serial FT12AB34), COM6, two Bluetooth ports; opening a
+      profile from the picker opened COM3 and recorded history (the board console was at its login
       prompt, so the shell steps did not run).
-- [ ] Manual: the dialog (layout, Tab order, mnemonics, validation, focus back to the terminal).
+- [x] Manual: the dialog (layout, Tab order, mnemonics, validation, focus back to the terminal).
 - **Done when:** new tab → pick or create a profile → connected, keyboard only.
 
 ### M4 — Windows Terminal + installer
@@ -554,7 +562,7 @@ Two PRs, like WinSSH's M4.
 - [ ] Auto-reconnect (port reappears; same COM or USB match D8), `Ctrl+] r`.
 - [ ] Session log, timestamps (`Ctrl+] l`, `Ctrl+] t`), on-connect commands.
 - [ ] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session.
-- **Done when:** CB1 reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.
+- **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.
 
 ### M6 — 2.0.0
 

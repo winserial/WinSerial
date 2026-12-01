@@ -32,9 +32,12 @@ struct Context
 {
     ProfileForm *form = nullptr;
     const std::vector<config::Profile> *existing = nullptr;
+    DialogMode mode = DialogMode::New;
     DialogResult result = DialogResult::Cancel;
-    bool idFollowsName = false; // new profile: the id is derived from the name (or port) as you type
-    bool settingId = false;     // the id box is being set by code, not typed
+    bool nameFollowsPort = false; // not an existing profile: the name is the port until you type one
+    bool idFollowsName = false;   // not an existing profile: the id is derived from the name as you type
+    bool settingName = false;     // the name box is being set by code, not typed
+    bool settingId = false;       // the id box is being set by code, not typed
 };
 
 std::string GetText(HWND dlg, int id)
@@ -137,7 +140,7 @@ void SetId(HWND dlg, Context &ctx, const std::string &id)
     ctx.settingId = false;
 }
 
-// New profile: the id follows the name, or the port while the name is empty.
+// The id follows the name, or the port while the name is empty.
 void FollowName(HWND dlg, Context &ctx)
 {
     if (!ctx.idFollowsName)
@@ -146,6 +149,52 @@ void FollowName(HWND dlg, Context &ctx)
     if (source.find_first_not_of(" \t") == std::string::npos)
         source = PortFromText(GetText(dlg, IDC_PF_PORT));
     SetId(dlg, ctx, source.empty() ? std::string() : SuggestId(source, *ctx.existing));
+}
+
+// The name follows the port ("COM3") until the user types a name; the id follows the name.
+void FollowPort(HWND dlg, Context &ctx)
+{
+    if (ctx.nameFollowsPort)
+    {
+        ctx.settingName = true;
+        SetText(dlg, IDC_PF_NAME, PortFromText(GetText(dlg, IDC_PF_PORT)));
+        ctx.settingName = false;
+    }
+    FollowName(dlg, ctx);
+}
+
+bool SavingProfile(HWND dlg)
+{
+    return ::IsDlgButtonChecked(dlg, IDC_PF_SAVE_AS) == BST_CHECKED;
+}
+
+// The name and id only matter when "Save as profile" is checked. In profile mode, unchecking it
+// turns the dialog into a plain connect: Save is disabled and Save & Connect becomes Connect.
+void UpdateSaveAs(HWND dlg, const Context &ctx)
+{
+    const bool saving = SavingProfile(dlg);
+    for (int id : {IDC_PF_NAME, IDC_PF_ID_LABEL, IDC_PF_ID})
+        ::EnableWindow(::GetDlgItem(dlg, id), saving ? TRUE : FALSE);
+    if (ctx.mode == DialogMode::Connect)
+        return;
+    ::EnableWindow(::GetDlgItem(dlg, IDC_PF_SAVE), saving ? TRUE : FALSE);
+    ::SetDlgItemTextW(dlg, IDOK, saving ? L"Save && C&onnect" : L"&Connect");
+}
+
+// Sets up one mode: the check box (off to connect, on for a profile), the buttons, the title.
+void SetupMode(HWND dlg, const Context &ctx)
+{
+    const bool connect = ctx.mode == DialogMode::Connect;
+    ::CheckDlgButton(dlg, IDC_PF_SAVE_AS, connect ? BST_UNCHECKED : BST_CHECKED);
+    ::ShowWindow(::GetDlgItem(dlg, IDC_PF_SAVE), connect ? SW_HIDE : SW_SHOW);
+    ::SetDlgItemTextW(dlg, IDOK, connect ? L"&Connect" : L"Save && C&onnect");
+    if (connect)
+        ::SetWindowTextW(dlg, L"WinSerial: connect");
+    else if (ctx.mode == DialogMode::Edit)
+        ::SetWindowTextW(dlg, util::Utf8ToWide("WinSerial: profile " + ctx.form->originalId).c_str());
+    else
+        ::SetWindowTextW(dlg, L"WinSerial: new profile");
+    UpdateSaveAs(dlg, ctx);
 }
 
 // Hover help for the controls in `ids` (labels need SS_NOTIFY to receive the mouse).
@@ -173,7 +222,10 @@ void AddTooltips(HWND dlg)
         return;
     ::SendMessageW(tip, TTM_SETMAXTIPWIDTH, 0, 320); // wrap long text
     ::SendMessageW(tip, TTM_SETDELAYTIME, TTDT_AUTOPOP, 20000);
-    AddTooltip(dlg, tip, {IDC_PF_NAME_LABEL, IDC_PF_NAME}, L"Profile display name, shown in the tab title");
+    AddTooltip(dlg, tip, {IDC_PF_NAME},
+               L"Profile display name, shown in the picker and the tab title. It follows the port until you change it.");
+    AddTooltip(dlg, tip, {IDC_PF_SAVE_AS},
+               L"Also save these settings as a profile, to open them later from the picker or with winserial <ID>.");
     AddTooltip(dlg, tip, {IDC_PF_ID_LABEL, IDC_PF_ID},
                L"Short name to open it from any terminal: winserial <ID>.\n"
                L"Letters, digits, '.', '_' and '-'. For a new profile it follows the name until you change it.");
@@ -201,9 +253,8 @@ void Load(HWND dlg, Context &ctx)
     ::CheckDlgButton(dlg, IDC_PF_ECHO, f.localEcho ? BST_CHECKED : BST_UNCHECKED);
     SetText(dlg, IDC_PF_HIGHLIGHT, f.highlight);
 
-    SetCue(dlg, IDC_PF_NAME, L"e.g. CB2 console");
-    SetCue(dlg, IDC_PF_ID, L"from the name");
-    SetCue(dlg, IDC_PF_HIGHLIGHT, L"default");
+    SetCue(dlg, IDC_PF_NAME, L"e.g. Pi4 console");
+    SetCue(dlg, IDC_PF_ID, L"from the name");    SetCue(dlg, IDC_PF_HIGHLIGHT, L"default");
 }
 
 void Read(HWND dlg, ProfileForm &f)
@@ -254,6 +305,12 @@ void Finish(HWND dlg, Context &ctx, DialogResult result)
     ::EndDialog(dlg, 1);
 }
 
+// The default button: Connect (connect mode, saving first if the box is checked) or Save & Connect.
+void FinishDefault(HWND dlg, Context &ctx)
+{
+    Finish(dlg, ctx, SavingProfile(dlg) ? DialogResult::SaveAndConnect : DialogResult::Connect);
+}
+
 INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
     auto *ctx = reinterpret_cast<Context *>(::GetWindowLongPtrW(dlg, DWLP_USER));
@@ -264,17 +321,18 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         ctx = reinterpret_cast<Context *>(lp);
         ::SetWindowLongPtrW(dlg, DWLP_USER, reinterpret_cast<LONG_PTR>(ctx));
         Load(dlg, *ctx);
-        ctx->idFollowsName = ctx->form->originalId.empty();
+        if (ctx->mode != DialogMode::Edit)
+        {
+            ctx->idFollowsName = true;
+            ctx->nameFollowsPort = ctx->form->name.empty() ||
+                                   ctx->form->name == PortFromText(ctx->form->port);
+            FollowPort(dlg, *ctx);
+        }
+        SetupMode(dlg, *ctx);
         AddTooltips(dlg);
-        if (ctx->form->id.empty())
-            FollowName(dlg, *ctx);
-        if (!ctx->form->originalId.empty())
-            ::SetWindowTextW(dlg, util::Utf8ToWide("WinSerial profile: " + ctx->form->originalId).c_str());
-        else
-            ::SetWindowTextW(dlg, L"WinSerial: new profile");
         CenterOnTerminal(dlg);
         BringToFront(dlg);
-        ::SetFocus(::GetDlgItem(dlg, IDC_PF_NAME));
+        ::SetFocus(::GetDlgItem(dlg, IDC_PF_PORT));
         return FALSE; // focus set above
     }
     case WM_DEVICECHANGE:
@@ -297,7 +355,16 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         {
         case IDC_PF_NAME:
             if (HIWORD(wp) == EN_CHANGE)
+            {
+                // Typed by the user: it no longer follows the port.
+                if (!ctx->settingName)
+                    ctx->nameFollowsPort = false;
                 FollowName(dlg, *ctx);
+            }
+            return TRUE;
+        case IDC_PF_SAVE_AS:
+            if (HIWORD(wp) == BN_CLICKED)
+                UpdateSaveAs(dlg, *ctx);
             return TRUE;
         case IDC_PF_PORT:
             if (HIWORD(wp) == CBN_EDITCHANGE || HIWORD(wp) == CBN_SELCHANGE)
@@ -311,9 +378,8 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             if (HIWORD(wp) == EN_CHANGE && !ctx->settingId)
                 ctx->idFollowsName = false;
             return TRUE;
-        case IDC_PF_CONNECT: Finish(dlg, *ctx, DialogResult::Connect); return TRUE;
         case IDC_PF_SAVE: Finish(dlg, *ctx, DialogResult::Save); return TRUE;
-        case IDOK: Finish(dlg, *ctx, DialogResult::SaveAndConnect); return TRUE;
+        case IDOK: FinishDefault(dlg, *ctx); return TRUE;
         case IDCANCEL:
             ctx->result = DialogResult::Cancel;
             ::EndDialog(dlg, 0);
@@ -322,7 +388,7 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         }
     case WM_APP:
         if (ctx)
-            FollowName(dlg, *ctx);
+            FollowPort(dlg, *ctx);
         return TRUE;
     default:
         return FALSE;
@@ -336,7 +402,7 @@ void CaptureTerminalWindow()
     g_terminal = ::GetForegroundWindow();
 }
 
-DialogResult ShowProfileDialog(ProfileForm &form, const std::vector<config::Profile> &existing)
+DialogResult ShowProfileDialog(ProfileForm &form, const std::vector<config::Profile> &existing, DialogMode mode)
 {
     static bool controlsReady = false;
     if (!controlsReady)
@@ -348,6 +414,7 @@ DialogResult ShowProfileDialog(ProfileForm &form, const std::vector<config::Prof
     Context ctx;
     ctx.form = &form;
     ctx.existing = &existing;
+    ctx.mode = mode;
     // No owner: the terminal window belongs to another process (Windows Terminal), and a
     // cross-process owner can block input. The dialog is centered on it and brought to the front.
     ::DialogBoxParamW(::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_PROFILE), nullptr, DialogProc,

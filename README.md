@@ -47,7 +47,7 @@ Choose one of the following installation methods that best suits your needs:
 
 ```text
 winserial                               Choose a profile, a port or a recent connection
-winserial --dialog                      Start with the profile dialog (as WinSerial 1.x)
+winserial --dialog                      Start with the connect dialog (as WinSerial 1.x)
 winserial [options] COM5[:baud[:frame]] Open a port, e.g. COM5, COM5:115200, COM5:9600:7E1
 winserial [options] <profile>           Open a saved profile; options override its values
 
@@ -65,7 +65,7 @@ winserial [options] <profile>           Open a saved profile; options override i
 
 ```text
 > winserial --list-ports
-COM3    USB Serial Port   USB 0403:6015 serial DK0ICFCN
+COM3    USB Serial Port   USB 0403:6015 serial FT12AB34
 COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
 ```
 
@@ -75,10 +75,10 @@ when the port cannot be opened or is lost (e.g. the USB adapter was unplugged).
 ### Profiles
 
 ```powershell
-winserial --save cb2 COM3 --baud 115200 --name "CB2 console"   # save a port and its settings
-winserial cb2                                                   # open it
+winserial --save pi4 COM3 --baud 115200 --name "Pi4 console"   # save a port and its settings
+winserial pi4                                                   # open it
 winserial --list                                                # profiles and recent connections
-winserial --delete cb2
+winserial --delete pi4
 ```
 
 Profiles are kept in `%APPDATA%\WinSerial\profiles.json`, recent connections in `history.json`
@@ -93,10 +93,10 @@ Run `winserial` with no port (or open the **WinSerial** tab in Windows Terminal)
  WinSerial — select a port                                                    Filter: _
 
   PROFILES
-  > CB2 console   COM3  115200 8N1                  [default,kernel]
+  > Pi4 console   COM3  115200 8N1                  [default,kernel]
     modem         COM9  9600 8N1                    not plugged in
   PORTS
-    COM3          USB Serial Port                   USB 0403:6015 DK0ICFCN
+    COM3          USB Serial Port                   USB 0403:6015 FT12AB34
     COM6          Prolific USB-to-Serial Comm Port  USB 067B:2303
   RECENT
     COM6          57600 8N1  2026-12-01T10:00:00Z
@@ -104,29 +104,36 @@ Run `winserial` with no port (or open the **WinSerial** tab in Windows Terminal)
  ↑/↓ move  Enter open  type to filter  Ctrl+N new  Ctrl+E edit  Ctrl+S save as profile  Del delete  Esc quit
 ```
 
-- **Enter** opens the selection: a profile with its settings, a port with the settings it had the
-  last time it was opened (115200 8N1 the first time), or a recent connection as it was.
+- **Enter** on a profile opens it with its saved settings; on a recent connection, opens it as it
+  was last time; on a port, opens the connect dialog to choose the settings first (filled with the
+  settings that port had last time, 115200 8N1 the first time).
 - **Type to filter** by any word (name, port, driver name, USB id). Type a port such as
   `COM5:9600:7E1` and press Enter to open it directly. The first **Esc** clears the filter, the
   second quits.
 - The port list updates by itself when a USB adapter is plugged in or removed; profiles whose
   port is not plugged in are dimmed.
 - **Ctrl+N** (new, pre-filled from the selected port), **Ctrl+E** / **F2** (edit a profile) and
-  **Ctrl+S** (save the selected port or recent connection as a profile) open the profile dialog:
+  **Ctrl+S** (save the selected port or recent connection as a profile) open the profile dialog.
+- **Delete** removes a profile (asks first).
+
+The connect dialog and the profile dialog have the same fields:
 
 | Field | |
 |---|---|
-| Name, Profile ID | The ID follows the name until you change it: `winserial <ID>` opens the profile |
 | Port | Choose from the list (driver names) or type, e.g. `COM5` |
+| Save as profile: Name, Profile ID | The name follows the port (`COM3`) and the ID follows the name (`port-com3`) until you change them: `winserial <ID>` opens the profile. An ID cannot look like a port name (`com3`), so `winserial com3` always means the port |
 | Baud rate, Data bits, Parity, Stop bits, Flow control | Checked in the dialog (e.g. 1.5 stop bits need 5 data bits) |
 | Enter sends, Local echo | What Enter sends (CR, LF, CR LF); line mode for devices that do not echo |
 | Highlight sets | Rule sets from `highlight.json`, e.g. `default,kernel` |
 
-  **Connect** opens without saving, **Save** goes back to the picker, **Save & Connect** (Enter)
-  does both.
-- **Delete** removes a profile (asks first).
+- **Connect dialog** (Enter on a port, `--dialog`): **Save as profile** is off, so Name and Profile
+  ID are not used. **Connect** (Enter) opens the port; with **Save as profile** checked, it saves
+  the profile first.
+- **Profile dialog** (Ctrl+N, Ctrl+E, Ctrl+S): **Save as profile** is on. **Save** goes back to the
+  picker, **Save & Connect** (Enter) saves and opens it. Unchecking **Save as profile** turns it
+  into a connect: Save is disabled and Save & Connect becomes Connect (nothing is saved).
 
-`winserial --dialog` starts with the profile dialog, filled with the last connection, as
+`winserial --dialog` starts with the connect dialog, filled with the last connection, as
 WinSerial 1.x started with its settings dialog; Cancel there quits.
 
 ### Hotkeys

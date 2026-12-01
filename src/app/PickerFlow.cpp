@@ -51,18 +51,17 @@ OpenPlan PlanForUnsaved(const cli::Options &flags, const config::Profile &temp)
     return plan;
 }
 
-// A port from the Ports section: its settings from the last time it was opened without a profile,
-// else the defaults (115200 8N1).
-OpenPlan PlanForPort(const cli::Options &flags, const std::string &port, const std::vector<config::RecentEntry> &recent)
+// The dialog's first values for a port: its settings from the last time it was opened without a
+// profile, else the defaults (115200 8N1).
+picker::ProfileForm FormForPort(const std::string &port, const std::vector<config::RecentEntry> &recent,
+                                const std::vector<config::Profile> &existing)
 {
     for (const auto &r : recent)
     {
         if (r.port == port && r.profileId.empty())
-            return PlanForUnsaved(flags, FromRecent(r));
+            return picker::FormFromRecent(r, existing);
     }
-    config::Profile temp;
-    temp.port = port;
-    return PlanForUnsaved(flags, temp);
+    return picker::FormFromPort(port, {}, existing);
 }
 
 // The last connection without a profile, for the dialog's first values (--dialog).
@@ -70,8 +69,11 @@ picker::ProfileForm FirstForm(const std::vector<config::RecentEntry> &recent,
                               const std::vector<serial::PortInfo> &ports,
                               const std::vector<config::Profile> &existing)
 {
-    if (!recent.empty())
-        return picker::FormFromRecent(recent.front(), existing);
+    for (const auto &r : recent)
+    {
+        if (r.profileId.empty())
+            return picker::FormFromRecent(r, existing);
+    }
     return picker::FormFromPort(ports.empty() ? std::string("COM1") : ports.front().name, {}, existing);
 }
 
@@ -137,10 +139,12 @@ int RunPicker(const cli::Options &flags, bool dialogFirst)
 
         picker::Action a;
         picker::Item item;
+        std::optional<picker::ProfileForm> form; // set: show the dialog with these values
+        picker::DialogMode mode = picker::DialogMode::Connect;
         if (openDialog)
         {
-            // --dialog: straight to a new profile, as the 1.x settings dialog was.
-            a.kind = picker::ActionKind::NewProfile;
+            // --dialog: straight to the connect dialog, as the 1.x settings dialog was.
+            form = FirstForm(recent, ports, pf.profiles);
         }
         else
         {
@@ -155,8 +159,10 @@ int RunPicker(const cli::Options &flags, bool dialogFirst)
         }
         status.clear();
 
-        // Keys typed right after Enter belong to the session that starts now.
-        if (a.kind == picker::ActionKind::Open || a.kind == picker::ActionKind::QuickOpen)
+        // Keys typed right after Enter belong to the session that starts now (not when Enter on a
+        // port opens the dialog first).
+        const bool portDialog = a.kind == picker::ActionKind::Open && item.kind == picker::Item::Kind::Port;
+        if ((a.kind == picker::ActionKind::Open && !portDialog) || a.kind == picker::ActionKind::QuickOpen)
             picker::PushBackKeys(a.rest);
 
         std::optional<OpenPlan> plan;
@@ -166,6 +172,13 @@ int RunPicker(const cli::Options &flags, bool dialogFirst)
             return kExitOk;
 
         case picker::ActionKind::Open:
+            if (portDialog)
+            {
+                // A port: choose the settings first (Connect, optionally saving a profile).
+                form = FormForPort(item.port, recent, pf.profiles);
+                mode = picker::DialogMode::Connect;
+                break;
+            }
             if (item.kind == picker::Item::Kind::Profile || !item.profileId.empty())
             {
                 if (const config::Profile *p = config::FindProfile(pf.profiles, item.profileId))
@@ -174,10 +187,8 @@ int RunPicker(const cli::Options &flags, bool dialogFirst)
                     break;
                 }
             }
-            if (item.kind == picker::Item::Kind::Recent)
-                plan = PlanForUnsaved(flags, FromRecent(item.recent));
-            else
-                plan = PlanForPort(flags, item.port, recent);
+            // A recent entry: as it was opened last time.
+            plan = PlanForUnsaved(flags, FromRecent(item.recent));
             break;
 
         case picker::ActionKind::QuickOpen:
@@ -204,24 +215,21 @@ int RunPicker(const cli::Options &flags, bool dialogFirst)
             if (!pf.errors.empty())
             {
                 status = "Fix profiles.json first; it was not changed.";
-                if (openDialog)
-                    openDialog = false; // show the picker with the message
                 break;
             }
-            picker::ProfileForm form;
+            mode = picker::DialogMode::New;
             if (a.kind == picker::ActionKind::EditProfile)
             {
                 const config::Profile *p = config::FindProfile(pf.profiles, item.profileId);
                 if (!p)
                     break;
                 form = picker::FormFromProfile(*p);
+                mode = picker::DialogMode::Edit;
             }
-            else if (openDialog)
-                form = FirstForm(recent, ports, pf.profiles);
             else if (item.kind == picker::Item::Kind::Recent && a.item)
                 form = picker::FormFromRecent(item.recent, pf.profiles);
             else if (item.kind == picker::Item::Kind::Port && a.item)
-                form = picker::FormFromPort(item.port, PlanForPort(flags, item.port, recent).settings, pf.profiles);
+                form = FormForPort(item.port, recent, pf.profiles);
             else if (model.FilterIsQuickTarget())
             {
                 // Ctrl+N after typing COM5:9600: start from it.
@@ -232,33 +240,38 @@ int RunPicker(const cli::Options &flags, bool dialogFirst)
                 if (cli::ParsePortTarget(model.Filter(), o, &b, &f, &error))
                     form = picker::FormFromPort(o.port, o.settings, pf.profiles);
             }
-            else
+            if (!form)
                 form = FirstForm({}, ports, pf.profiles);
-
-            const bool wasDialogFirst = openDialog;
-            openDialog = false;
-            const picker::DialogResult result = picker::ShowProfileDialog(form, pf.profiles);
-            if (result == picker::DialogResult::Cancel)
-            {
-                if (wasDialogFirst)
-                    return kExitOk; // as the 1.x dialog: Cancel quits
-                break;
-            }
-            if (result == picker::DialogResult::Connect)
-            {
-                // Open with the dialog's values without saving them.
-                plan = PlanForUnsaved(flags, picker::ProfileFromForm(form, nullptr));
-                break;
-            }
-            config::Profile saved;
-            status = SaveFromForm(form, saved);
-            if (result == picker::DialogResult::SaveAndConnect && status.rfind("Saved", 0) == 0)
-                plan = PlanForProfile(flags, saved);
             break;
         }
 
         case picker::ActionKind::None:
             break;
+        }
+
+        if (form)
+        {
+            const bool wasDialogFirst = openDialog;
+            openDialog = false;
+            const picker::DialogResult result = picker::ShowProfileDialog(*form, pf.profiles, mode);
+            if (result == picker::DialogResult::Cancel)
+            {
+                if (wasDialogFirst)
+                    return kExitOk; // as the 1.x dialog: Cancel quits
+            }
+            else if (result == picker::DialogResult::Connect)
+            {
+                // Open with the dialog's values without saving them.
+                plan = PlanForUnsaved(flags, picker::ProfileFromForm(*form, nullptr));
+            }
+            else
+            {
+                // A save that fails (e.g. profiles.json has errors) goes back to the picker with the reason.
+                config::Profile saved;
+                status = SaveFromForm(*form, saved);
+                if (result == picker::DialogResult::SaveAndConnect && status.rfind("Saved", 0) == 0)
+                    plan = PlanForProfile(flags, saved);
+            }
         }
 
         if (!plan)

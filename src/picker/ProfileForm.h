@@ -61,7 +61,8 @@ std::optional<FormError> ValidateForm(const ProfileForm &form, const std::vector
 // Builds the profile from a valid form. `original` keeps fields the dialog does not show.
 config::Profile ProfileFromForm(const ProfileForm &form, const config::Profile *original);
 
-// A unique profile id from a name or port: "CB2 console" -> "CB2-console", "COM5" -> "port-COM5".
+// A unique profile id from a name or port: "Pi4 console" -> "pi4-console", "COM5" -> "port-com5"
+// (an id cannot look like a port name: `winserial com5` opens the port).
 std::string SuggestId(const std::string &nameOrPort, const std::vector<config::Profile> &existing);
 
 } // namespace winserial::picker

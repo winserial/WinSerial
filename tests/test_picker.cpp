@@ -15,8 +15,8 @@ const std::string UP = "\x1b[A", DOWN = "\x1b[B", ENTER = "\r", ESC = "\x1b", DE
 std::vector<config::Profile> Profiles()
 {
     std::vector<config::Profile> ps(2);
-    ps[0].id = "cb2";
-    ps[0].name = "CB2 console";
+    ps[0].id = "pi4";
+    ps[0].name = "Pi4 console";
     ps[0].port = "COM3";
     ps[0].highlight = {"default", "kernel"};
     ps[1].id = "modem";
@@ -33,7 +33,7 @@ std::vector<serial::PortInfo> Ports()
     a.number = 3;
     a.description = "USB Serial Port";
     a.usbId = "0403:6015";
-    a.serial = "DK0ICFCN";
+    a.serial = "FT12AB34";
     serial::PortInfo b;
     b.name = "COM6";
     b.number = 6;
@@ -50,7 +50,7 @@ std::vector<config::RecentEntry> Recent()
     plain.lastConnected = "2026-12-01T10:00:00Z";
     config::RecentEntry viaProfile;
     viaProfile.port = "COM3";
-    viaProfile.profileId = "cb2";
+    viaProfile.profileId = "pi4";
     viaProfile.lastConnected = "2026-12-01T09:00:00Z";
     return {plain, viaProfile};
 }
@@ -81,7 +81,7 @@ TEST_CASE("Picker lists profiles, ports, then recent, first item selected", "[pi
     const auto &v = m.Visible();
     REQUIRE(v.size() == 6);
     CHECK(v[0]->kind == Item::Kind::Profile);
-    CHECK(v[0]->title == "CB2 console");
+    CHECK(v[0]->title == "Pi4 console");
     CHECK(v[0]->detail == "COM3  115200 8N1");
     CHECK(v[0]->tags == "[default,kernel]");
     CHECK(v[0]->present);
@@ -90,11 +90,11 @@ TEST_CASE("Picker lists profiles, ports, then recent, first item selected", "[pi
     CHECK(v[2]->kind == Item::Kind::Port);
     CHECK(v[2]->title == "COM3");
     CHECK(v[2]->detail == "USB Serial Port");
-    CHECK(v[2]->tags == "USB 0403:6015 DK0ICFCN");
+    CHECK(v[2]->tags == "USB 0403:6015 FT12AB34");
     CHECK(v[4]->kind == Item::Kind::Recent);
     CHECK(v[4]->title == "COM6");
     CHECK(v[4]->detail == "57600 8N1  2026-12-01T10:00:00Z");
-    CHECK(v[5]->title == "cb2");
+    CHECK(v[5]->title == "pi4");
     CHECK(m.Selected() == 0);
 }
 
@@ -123,7 +123,7 @@ TEST_CASE("Picker filter matches words in any field", "[picker]")
     m.Feed("\x15");
     m.Feed("com3 kernel");
     REQUIRE(m.Visible().size() == 1);
-    CHECK(m.Visible()[0]->profileId == "cb2");
+    CHECK(m.Visible()[0]->profileId == "pi4");
 }
 
 TEST_CASE("Picker Enter opens the selection", "[picker]")
@@ -168,7 +168,7 @@ TEST_CASE("Picker quick open from COM5:115200", "[picker]")
 TEST_CASE("Picker Esc clears the filter first, then quits", "[picker]")
 {
     auto m = Make();
-    m.Feed("cb2");
+    m.Feed("pi4");
     CHECK(m.Feed(ESC).kind == ActionKind::None);
     CHECK(m.Filter().empty());
     CHECK(m.Feed(ESC).kind == ActionKind::Quit);
@@ -195,13 +195,13 @@ TEST_CASE("Picker delete asks for confirmation", "[picker]")
     auto m = Make();
     CHECK(m.Feed(DEL).kind == ActionKind::None);
     CHECK(m.ConfirmingDelete());
-    CHECK(m.Status() == "Delete profile 'cb2'? (y/N)");
+    CHECK(m.Status() == "Delete profile 'pi4'? (y/N)");
     CHECK(m.Feed("n").kind == ActionKind::None);
     CHECK(m.Status() == "Delete cancelled.");
     m.Feed(DEL);
     auto a = m.Feed("y");
     REQUIRE(a.kind == ActionKind::DeleteProfile);
-    CHECK(a.item->profileId == "cb2");
+    CHECK(a.item->profileId == "pi4");
 
     m.Feed(DOWN + DOWN);
     m.Feed(DEL);
@@ -243,7 +243,7 @@ TEST_CASE("PickerView draws header, sections, selection and footer", "[picker]")
     CHECK(frame.find("PROFILES") != std::string::npos);
     CHECK(frame.find("PORTS") != std::string::npos);
     CHECK(frame.find("RECENT") != std::string::npos);
-    CHECK(frame.find("\x1b[7m  > CB2 console") != std::string::npos); // selected, reverse video
+    CHECK(frame.find("\x1b[7m  > Pi4 console") != std::string::npos); // selected, reverse video
     CHECK(frame.find("\x1b[2m    modem") != std::string::npos);       // not plugged in: dimmed
     CHECK(frame.find("Ctrl+S save as profile") != std::string::npos);
 }
@@ -262,7 +262,7 @@ TEST_CASE("ProfileForm round trip and validation", "[picker]")
 {
     const auto ps = Profiles();
     auto f = FormFromProfile(ps[0]);
-    CHECK(f.originalId == "cb2");
+    CHECK(f.originalId == "pi4");
     CHECK(f.highlight == "default,kernel");
     CHECK_FALSE(ValidateForm(f, ps, true).has_value()); // editing itself: its own id is fine
 
@@ -308,7 +308,7 @@ TEST_CASE("ProfileForm from a port or a recent entry", "[picker]")
     auto f = FormFromPort("COM6", s, ps);
     CHECK(f.port == "COM6");
     CHECK(f.baud == "9600");
-    CHECK(f.id == "port-COM6");
+    CHECK(f.id == "port-com6");
     CHECK(f.originalId.empty());
 
     auto r = FormFromRecent(Recent()[0], ps);
@@ -324,9 +324,10 @@ TEST_CASE("PortFromText and SuggestId", "[picker]")
     CHECK(PortFromText("Prolific").empty());
 
     const auto ps = Profiles();
-    CHECK(SuggestId("CB2 - lab unit", ps) == "CB2-lab-unit");
-    CHECK(SuggestId("cb2", ps) == "cb2-2");
-    CHECK(SuggestId("COM5", ps) == "port-COM5");
+    CHECK(SuggestId("Pi4 - lab unit", ps) == "pi4-lab-unit");
+    CHECK(SuggestId("pi4", ps) == "pi4-2");
+    CHECK(SuggestId("Pi4", ps) == "pi4-2");
+    CHECK(SuggestId("COM5", ps) == "port-com5");
     CHECK(config::IsValidProfileId(SuggestId("--odd name!", ps)));
 }
 
