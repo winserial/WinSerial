@@ -369,7 +369,7 @@ All proposals below were accepted; D7 was changed to "relicense to MIT" (9.1).
 | D4 | Version | 2.0.0 (breaking) vs 1.8.0 | **2.0.0** |
 | D5 | Install scope | per-user (WinSSH) vs per-machine (1.x) | **per-user** + migration steps in 7.2 |
 | D6 | `highlight.json` | own file vs shared with WinSSH | **own file, same format** (rules can be copied) |
-| D7 | License | WinSerial Apache-2.0 (fork of SerialPortForWindowsTerminal); WinSSH MIT | **Project license MIT; files that contain upstream code stay Apache-2.0** (9.1) |
+| D7 | License | WinSerial Apache-2.0 (fork of SerialPortForWindowsTerminal); WinSSH MIT | **Project license MIT; files that contain upstream code stay Apache-2.0** (9.1). After M3 no such file is left: MIT only |
 | D8 | Port identity | COM name only vs optional USB VID:PID(+serial) match | COM name in M3; USB match in M5 if renumbering is a real problem |
 | D9 | Enter on a port in the picker | open with last/default settings vs open the dialog | **connect dialog** first, filled with the last settings (changed in M3 PR 2 after a manual test: opening a port straight away hid the settings) |
 | D10 | 1.x "dialog first" start | keep as `--dialog` / setting vs drop | Keep as `--dialog` (cheap: same dialog) |
@@ -395,6 +395,11 @@ Our own changes to those files may be MIT, but a mixed file is simply kept Apach
   keeps upstream code, so those new files start as Apache-2.0. M1–M3 replace most of it
   (`serial/LineMode` is written new, not adapted from the old echo code).
 - Upstream had no `NOTICE` file; nothing to carry over.
+- **Outcome (after M3):** the last Apache-2.0 files (`ui/Dialogs`, `config/RegistrySettings`) were
+  removed in M3 PR 2, so WinSerial 2.x is MIT only. `LICENSES/Apache-2.0.txt` and the Apache note
+  in `LICENSE` are removed; the installer and the portable zip ship `LICENSE` only; the CI check
+  accepts `SPDX-License-Identifier: MIT` only. README says that 1.x (up to v1.7.2) and the git
+  history before 2.0 contain Apache-2.0 code from upstream, and keeps the acknowledgement.
 - Icon: the Wikimedia Commons icon is replaced in M0 by our own flat icon (DB9 connector on a navy
   squircle, same style as WinSSH's), as `assets/icons/WinSerial.svg` + `.png` + multi-size `.ico`
   (16–256 px) for the exe and the installer. Check the 16/32 px sizes: the pins are under 1 px
