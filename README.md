@@ -268,11 +268,13 @@ docs/PLAN.md        plan, decisions, milestones
 
 ## License
 
-MIT, see [LICENSE](LICENSE), except the files marked `SPDX-License-Identifier: Apache-2.0`, which
-contain code from [SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal)
-and stay under the Apache License 2.0 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)).
+MIT, see [LICENSE](LICENSE).
+
+WinSerial 1.x (up to v1.7.2) and the git history before 2.0 contain code from
+[SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal)
+under the Apache License 2.0. WinSerial 2.x no longer contains any of it.
 
 ## Acknowledgements
 
-This project is a fork of [SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal).
-Many thanks to the original author for the excellent foundation.
+This project started as a fork of [SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal);
+2.x is a rewrite. Many thanks to the original author for the excellent foundation.

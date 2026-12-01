@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Packages a built WinSerial into build\dist:
-#   WinSerial-portable-<version>.zip   WinSerial.exe + README + LICENSE + LICENSES/Apache-2.0.txt
+#   WinSerial-portable-<version>.zip   WinSerial.exe + README + LICENSE
 #   WinSerial-setup-<version>.exe      Inno Setup installer (needs ISCC.exe, Inno Setup 6)
 #   SHA256SUMS.txt                  checksums of the files above
 #
@@ -37,9 +37,8 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 # Portable zip
 $stage = Join-Path $dist "WinSerial-$Version"
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force "$stage\LICENSES" | Out-Null
+New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $exe, "$root\README.md", "$root\LICENSE" $stage
-Copy-Item "$root\LICENSES\Apache-2.0.txt" "$stage\LICENSES"
 $zip = Join-Path $dist "WinSerial-portable-$Version.zip"
 Remove-Item -Force $zip -ErrorAction SilentlyContinue
 Compress-Archive -Path "$stage\*" -DestinationPath $zip

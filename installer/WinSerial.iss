@@ -64,9 +64,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 ; Core executable file
 Source: "{#BuildDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-; License texts: MIT, and Apache-2.0 for the files from SerialPortForWindowsTerminal
+; License (MIT) and readme
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\LICENSES\Apache-2.0.txt"; DestDir: "{app}\LICENSES"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 ; PowerShell scripts for Windows Terminal integration
 Source: "..\scripts\Add-TerminalProfile.ps1"; DestDir: "{app}"; Flags: ignoreversion

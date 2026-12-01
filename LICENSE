@@ -19,9 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Files whose first lines say "SPDX-License-Identifier: Apache-2.0" contain code from
-SerialPortForWindowsTerminal (https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal)
-and stay under the Apache License, Version 2.0: see LICENSES/Apache-2.0.txt.
