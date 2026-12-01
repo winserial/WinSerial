@@ -71,6 +71,25 @@ void ConsoleModeGuard::EnableRawInput()
     ::SetConsoleMode(in_, mode);
 }
 
+void ConsoleModeGuard::RestoreInput()
+{
+    if (haveIn_)
+        ::SetConsoleMode(in_, inMode_);
+}
+
+Size GetSize()
+{
+    CONSOLE_SCREEN_BUFFER_INFO info{};
+    if (!::GetConsoleScreenBufferInfo(::GetStdHandle(STD_OUTPUT_HANDLE), &info))
+        return {};
+    Size s;
+    s.cols = info.srWindow.Right - info.srWindow.Left + 1;
+    s.rows = info.srWindow.Bottom - info.srWindow.Top + 1;
+    if (s.cols <= 0 || s.rows <= 0)
+        return {};
+    return s;
+}
+
 bool StdinIsConsole()
 {
     DWORD mode = 0;

@@ -22,6 +22,15 @@ bool Contains(const std::vector<std::string> &items, const std::string &part)
     return false;
 }
 
+void WriteDword(const std::wstring &key, const wchar_t *name, DWORD value)
+{
+    HKEY h;
+    REQUIRE(::RegCreateKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &h, nullptr) ==
+            ERROR_SUCCESS);
+    ::RegSetValueExW(h, name, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&value), sizeof(value));
+    ::RegCloseKey(h);
+}
+
 std::filesystem::path TempFile(const char *name)
 {
     auto dir = std::filesystem::temp_directory_path() / "winserial-tests";
@@ -254,13 +263,22 @@ TEST_CASE("migration: 1.x Registry settings become the first recent entry", "[pr
     CHECK_FALSE(ImportRegistryHistory(history, key.c_str()));
     CHECK_FALSE(std::filesystem::exists(history));
 
-    SerialConfig cfg;
-    cfg.Serial = 6;
-    cfg.BaudRate = 921600;
-    cfg.WordLength = 7;
-    cfg.Parity = 2;
-    cfg.EchoMode = 1;
-    WriteSerialConfig(cfg, key.c_str());
+    // The key exists but names no port: nothing to import
+    WriteDword(key, L"BaudRate", 115200);
+    REQUIRE(ReadLegacySettings(key.c_str()).has_value());
+    CHECK(ReadLegacySettings(key.c_str())->BaudRate == 115200);
+    CHECK(ReadLegacySettings(key.c_str())->WordLength == 8); // missing value: default
+    CHECK_FALSE(RecentFromRegistry(key.c_str()).has_value());
+
+    // What 1.x wrote
+    WriteDword(key, L"Serial", 6);
+    WriteDword(key, L"BaudRate", 921600);
+    WriteDword(key, L"WordLength", 7);
+    WriteDword(key, L"StopBit", 0);
+    WriteDword(key, L"Parity", 2);
+    WriteDword(key, L"FlowControl", 0);
+    WriteDword(key, L"KeywordHighlighting", 1);
+    WriteDword(key, L"EchoMode", 1);
     REQUIRE(ImportRegistryHistory(history, key.c_str()));
     const auto recent = LoadHistory(history);
     REQUIRE(recent.size() == 1);
@@ -274,8 +292,7 @@ TEST_CASE("migration: 1.x Registry settings become the first recent entry", "[pr
     CHECK_FALSE(ImportRegistryHistory(history, key.c_str()));
 
     // 1.x allowed 10 data bits: the settings fall back to 8N1 with the same baud rate
-    cfg.WordLength = 10;
-    WriteSerialConfig(cfg, key.c_str());
+    WriteDword(key, L"WordLength", 10);
     CHECK(RecentFromRegistry(key.c_str())->settings.dataBits == 8);
     CHECK(RecentFromRegistry(key.c_str())->settings.baud == 921600);
 

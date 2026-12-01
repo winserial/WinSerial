@@ -26,9 +26,13 @@ std::string ParseError(std::vector<std::string> args)
 }
 } // namespace
 
-TEST_CASE("cli: no arguments opens the dialog", "[cli]")
+TEST_CASE("cli: no arguments opens the picker, --dialog the profile dialog", "[cli]")
 {
-    CHECK(MustParse({}).action == Action::Dialog);
+    CHECK(MustParse({}).action == Action::Picker);
+    CHECK(MustParse({"--dialog"}).action == Action::Dialog);
+    CHECK(MustParse({"--dialog", "--highlight", "kernel"}).action == Action::Dialog);
+    CHECK(ParseError({"--dialog", "COM3"}) == "--dialog does not take a port, a profile or another action");
+    CHECK(ParseError({"--dialog", "--list"}) == "--dialog does not take a port, a profile or another action");
 }
 
 TEST_CASE("cli: port with defaults", "[cli]")

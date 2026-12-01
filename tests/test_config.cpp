@@ -213,11 +213,11 @@ TEST_CASE("ParseCommandLine: rules options", "[cli]")
     CHECK_FALSE(cli::ParseCommandLine({"--check-rules", "--init-rules"}).ok);
 }
 
-TEST_CASE("ParseCommandLine: --highlight with the dialog, not with other actions", "[cli]")
+TEST_CASE("ParseCommandLine: --highlight with the picker, not with other actions", "[cli]")
 {
     auto d = cli::ParseCommandLine({"--highlight", "default,kernel"});
     REQUIRE(d.ok);
-    CHECK(d.options.action == cli::Action::Dialog);
+    CHECK(d.options.action == cli::Action::Picker);
     CHECK(d.options.highlightSets == std::vector<std::string>{"default", "kernel"});
     CHECK_FALSE(cli::ParseCommandLine({"--list-ports", "--highlight", "x"}).ok);
     CHECK_FALSE(cli::ParseCommandLine({"--init-rules", "--highlight", "x"}).ok);
