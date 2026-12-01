@@ -5,5 +5,5 @@ expect fake device ready
 send bye\r
 expect bye
 expect connection to pipe:
-expect lost
+expect lost: the other end closed it
 exit 255

@@ -458,8 +458,9 @@ Each milestone is one or more PRs into `develop`, ends with a working build, CI 
       CR LF, port lost, missing port). `tests/e2e/device/basic-shell.txt` passed on the CB2 E13F8
       debug UART (COM3, FTDI, 115200): echo, highlighting, Ctrl+C, `Ctrl+] i`, `Ctrl+] x`.
 - [x] Manual (2026-12-01): USB adapter unplugged during a session on COM3 → "[winserial] connection
-      to COM3 lost: The I/O operation has been aborted ...", no hang. The Windows text for
-      `ERROR_OPERATION_ABORTED` does not say "unplugged"; a clearer message is a small follow-up.
+      to COM3 lost: The I/O operation has been aborted ...", no hang. Since then the errors
+      Windows reports on removal (`ERROR_OPERATION_ABORTED`, `ERROR_ACCESS_DENIED`,
+      `ERROR_GEN_FAILURE`, ...) read "the device was unplugged or the port was closed".
 - **Done when:** port unplugged shows a clear message and exits (no hang); typing has no lag
   without highlighting (with highlighting: M2).
 

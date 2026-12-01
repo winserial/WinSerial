@@ -5,6 +5,7 @@
 
 #include <windows.h>
 
+#include <boost/asio/error.hpp>
 #include <boost/asio/write.hpp>
 
 #include <cctype>
@@ -101,6 +102,32 @@ std::string DescribeOpenError(const std::string &portName, unsigned long code)
     default:
         return "cannot open " + portName + ": " + SystemMessage(code);
     }
+}
+
+std::string DescribeLostError(const boost::system::error_code &ec)
+{
+    if (ec == boost::asio::error::eof)
+        return "the other end closed it";
+    if (ec.category() == boost::system::system_category())
+    {
+        switch (ec.value())
+        {
+        case ERROR_OPERATION_ABORTED:    // USB serial drivers fail pending I/O this way on removal
+        case ERROR_ACCESS_DENIED:
+        case ERROR_BAD_COMMAND:
+        case ERROR_GEN_FAILURE:
+        case ERROR_DEVICE_NOT_CONNECTED:
+        case ERROR_DEVICE_REMOVED:
+        case ERROR_FILE_NOT_FOUND:
+            return "the device was unplugged or the port was closed";
+        case ERROR_BROKEN_PIPE:
+        case ERROR_PIPE_NOT_CONNECTED:
+            return "the other end closed it";
+        default:
+            break;
+        }
+    }
+    return ec.message();
 }
 
 DcbFields ToDcbFields(const LineSettings &settings)

@@ -112,6 +112,23 @@ TEST_CASE("link: open errors in words", "[link]")
     CHECK(DescribeOpenError("COM5", ERROR_GEN_FAILURE).rfind("cannot open COM5: ", 0) == 0);
 }
 
+TEST_CASE("link: why a session ended", "[link]")
+{
+    using boost::system::error_code;
+    using boost::system::system_category;
+    const std::string unplugged = "the device was unplugged or the port was closed";
+    for (int code : {ERROR_OPERATION_ABORTED, ERROR_ACCESS_DENIED, ERROR_BAD_COMMAND, ERROR_GEN_FAILURE,
+                     ERROR_DEVICE_NOT_CONNECTED, ERROR_DEVICE_REMOVED})
+    {
+        INFO("code " << code);
+        CHECK(DescribeLostError(error_code(code, system_category())) == unplugged);
+    }
+    CHECK(DescribeLostError(error_code(ERROR_BROKEN_PIPE, system_category())) == "the other end closed it");
+    CHECK(DescribeLostError(boost::asio::error::eof) == "the other end closed it");
+    CHECK(DescribeLostError(error_code(ERROR_NOT_ENOUGH_MEMORY, system_category())) ==
+          error_code(ERROR_NOT_ENOUGH_MEMORY, system_category()).message());
+}
+
 TEST_CASE("link: settings to DCB values", "[link]")
 {
     LineSettings s;

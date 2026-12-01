@@ -49,6 +49,11 @@ int PortNumber(const std::string &portName);
 // Message for a failed open of `portName` with Windows error `code`, e.g. "COM5 does not exist".
 std::string DescribeOpenError(const std::string &portName, unsigned long code);
 
+// Why a session ended on a read or write error, e.g. "the device was unplugged or the port was
+// closed" for the errors Windows reports when a USB adapter is removed, instead of its own text
+// ("The I/O operation has been aborted ...").
+std::string DescribeLostError(const boost::system::error_code &ec);
+
 // The settings Windows needs in a DCB; exposed for tests.
 struct DcbFields
 {

@@ -51,8 +51,7 @@ void Bridge::OnDevice(const boost::system::error_code &ec, std::size_t n)
         return;
     if (ec)
     {
-        Finish(End::Lost, "connection to " + link_.Name() + " lost: " +
-                              (ec == asio::error::eof ? std::string("the other end closed it") : ec.message()));
+        Finish(End::Lost, "connection to " + link_.Name() + " lost: " + serial::DescribeLostError(ec));
         return;
     }
     received_ += n;
@@ -190,7 +189,7 @@ void Bridge::StartWrite()
             return;
         if (ec)
         {
-            Finish(End::Lost, "cannot write to " + link_.Name() + ": " + ec.message());
+            Finish(End::Lost, "connection to " + link_.Name() + " lost: " + serial::DescribeLostError(ec));
             return;
         }
         sent_ += n;
