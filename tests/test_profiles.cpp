@@ -42,7 +42,7 @@ std::filesystem::path TempFile(const char *name)
 TEST_CASE("profiles: ids", "[profiles]")
 {
     CHECK(IsValidProfileId("pi4-console"));
-    CHECK(IsValidProfileId("CB1_debug.2"));
+    CHECK(IsValidProfileId("Lab_debug.2"));
     CHECK_FALSE(IsValidProfileId(""));
     CHECK_FALSE(IsValidProfileId("-x"));
     CHECK_FALSE(IsValidProfileId("COM5"));
