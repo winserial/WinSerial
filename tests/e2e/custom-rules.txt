@@ -1,0 +1,22 @@
+#! args: --test-pipe ${PIPE}
+#! config: tests/e2e/rules/custom.json
+# Rules from highlight.json, and reloading them during a session.
+expect fake device ready
+
+# The file's "default" set replaces the built-in one: marker magenta (35), "fault" left plain
+# (with the built-in rules it would be red: \e[31mfault)
+send mark\r
+expect marker: MARK_ONE fault
+expect-raw \e[35mMARK_ONE
+reject-raw \e[31mfault
+
+# Rewrite the file: WinSerial notices within a second and the marker turns green (32)
+copy tests/e2e/rules/reloaded.json ${CONFIG}/highlight.json
+expect highlight rules reloaded: 1 rules
+send mark\r
+expect-raw \e[32mMARK_ONE
+
+send \x1di
+expect sets: default
+send \x1dx
+exit 0

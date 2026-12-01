@@ -7,8 +7,16 @@ add_library(winserial_core STATIC
     app/EscapeKeys.h
     app/Help.cpp
     app/Help.h
+    app/RulesCommands.cpp
+    app/RulesCommands.h
+    app/RulesSource.cpp
+    app/RulesSource.h
     cli/CommandLine.cpp
     cli/CommandLine.h
+    config/HighlightConfig.cpp
+    config/HighlightConfig.h
+    config/JsonFile.cpp
+    config/JsonFile.h
     config/RegistrySettings.cpp
     config/RegistrySettings.h
     console/Console.cpp
@@ -17,8 +25,12 @@ add_library(winserial_core STATIC
     console/InputReader.h
     console/OutputWriter.cpp
     console/OutputWriter.h
-    highlight/Colorize.cpp
-    highlight/Colorize.h
+    highlight/Highlighter.cpp
+    highlight/Highlighter.h
+    highlight/Rules.cpp
+    highlight/Rules.h
+    highlight/VtScanner.cpp
+    highlight/VtScanner.h
     serial/LineMode.cpp
     serial/LineMode.h
     serial/Link.cpp
@@ -29,6 +41,8 @@ add_library(winserial_core STATIC
     serial/Settings.h
     ui/Dialogs.cpp
     ui/Dialogs.h
+    util/Paths.cpp
+    util/Paths.h
     util/Utf8.cpp
     util/Utf8.h
 )
@@ -42,7 +56,9 @@ target_compile_definitions(winserial_core PUBLIC
     _WIN32_WINNT=0x0A00   # Windows 10
 )
 target_compile_options(winserial_core PUBLIC /W4 /permissive- /utf-8)
-target_link_libraries(winserial_core PUBLIC Boost::boost advapi32 user32 comctl32 setupapi)
+target_link_libraries(winserial_core PUBLIC Boost::boost PCRE2::8BIT nlohmann_json::nlohmann_json
+    advapi32 user32 comctl32 setupapi)
+target_compile_definitions(winserial_core PRIVATE PCRE2_STATIC)
 
 # Application
 add_executable(WinSerial

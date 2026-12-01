@@ -3,23 +3,35 @@
 
 #include "Version.h"
 #include "console/InputReader.h"
+#include "app/RulesSource.h"
 #include "console/OutputWriter.h"
+#include "highlight/Highlighter.h"
 #include "serial/Link.h"
 
 #include <boost/asio/error.hpp>
 #include <boost/asio/post.hpp>
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 
 namespace winserial::app
 {
 namespace asio = boost::asio;
 
-Bridge::Bridge(asio::io_context &io, serial::Link &link, console::OutputWriter &output, SessionOptions options)
-    : io_(io), link_(link), output_(output), options_(std::move(options)), lineMode_(options_.enter),
-      flushTimer_(io)
+std::chrono::milliseconds FlushDelay(const std::optional<serial::LineSettings> &settings)
 {
-    colorizer_.SetEnabled(options_.highlight);
+    if (!settings)
+        return std::chrono::milliseconds(10);
+    const double ms = serial::CharTimeMicroseconds(*settings) * 16 / 1000.0;
+    return std::chrono::milliseconds(std::clamp(static_cast<long long>(std::ceil(ms)), 20LL, 200LL));
+}
+
+Bridge::Bridge(asio::io_context &io, serial::Link &link, console::OutputWriter &output,
+               highlight::Highlighter &highlighter, RulesSource *rules, SessionOptions options)
+    : io_(io), link_(link), output_(output), highlighter_(highlighter), rules_(rules), options_(std::move(options)),
+      lineMode_(options_.enter), flushTimer_(io), rulesTimer_(io)
+{
 }
 
 Bridge::End Bridge::Run(console::InputReader &input)
@@ -33,6 +45,7 @@ Bridge::End Bridge::Run(console::InputReader &input)
         });
     });
     ReadDevice();
+    ScheduleRulesCheck();
     io_.run();
     input.Stop();
     FlushPending();
@@ -55,11 +68,11 @@ void Bridge::OnDevice(const boost::system::error_code &ec, std::size_t n)
         return;
     }
     received_ += n;
-    WriteScreen(colorizer_.Process(std::string_view(readBuffer_.data(), n)));
+    WriteScreen(highlighter_.Process(std::string_view(readBuffer_.data(), n)));
 
-    // Show a partial line (e.g. a prompt) when no more data comes soon. Starting a new wait
-    // cancels the previous one.
-    flushTimer_.expires_after(kFlushDelay);
+    // Show a held-back partial line (e.g. a prompt) when no more data comes soon. Starting a new
+    // wait cancels the previous one.
+    flushTimer_.expires_after(options_.flushDelay);
     flushTimer_.async_wait([this](const boost::system::error_code &error) {
         if (!error && !done_)
             FlushPending();
@@ -69,7 +82,7 @@ void Bridge::OnDevice(const boost::system::error_code &ec, std::size_t n)
 
 void Bridge::FlushPending()
 {
-    WriteScreen(colorizer_.Flush());
+    WriteScreen(highlighter_.Flush());
     output_.Flush();
 }
 
@@ -134,8 +147,9 @@ void Bridge::Execute(Command command)
         WriteLocal(EscapeKeys::HelpText());
         break;
     case Command::ToggleHighlight:
-        colorizer_.SetEnabled(!colorizer_.Enabled());
-        WriteLocal(std::string("[winserial] highlighting ") + (colorizer_.Enabled() ? "on" : "off") + "\r\n");
+        FlushPending();
+        highlighter_.SetEnabled(!highlighter_.Enabled());
+        WriteLocal(std::string("[winserial] highlighting ") + (highlighter_.Enabled() ? "on" : "off") + "\r\n");
         break;
     case Command::ToggleEcho:
         options_.echo = !options_.echo;
@@ -164,7 +178,9 @@ std::string Bridge::InfoText() const
            "Settings: " + options_.settingsText + "\r\n" +
            "Enter sends: " + enter + "\r\n" +
            "Local echo: " + (options_.echo ? "on" : "off") + "\r\n" +
-           "Highlighting: " + (colorizer_.Enabled() ? "on" : "off") + "\r\n" +
+           "Highlighting: " + (highlighter_.Enabled() ? "on" : "off") +
+           (highlighter_.Enabled() && highlighter_.InAltScreen() ? " (paused: full-screen app)" : "") +
+           (rules_ ? " (sets: " + SetsText() + ")" : std::string()) + "\r\n" +
            "Received: " + std::to_string(received_) + " bytes, sent: " + std::to_string(sent_) + " bytes\r\n";
 }
 
@@ -197,6 +213,40 @@ void Bridge::StartWrite()
     });
 }
 
+std::string Bridge::SetsText() const
+{
+    std::string text;
+    for (const auto &s : rules_->Sets())
+        text += (text.empty() ? "" : ",") + s;
+    return text;
+}
+
+void Bridge::ScheduleRulesCheck()
+{
+    if (!rules_)
+        return;
+    rulesTimer_.expires_after(kRulesCheckInterval);
+    rulesTimer_.async_wait([this](const boost::system::error_code &ec) {
+        if (ec || done_)
+            return;
+        if (rules_->Changed())
+            ReloadRules();
+        ScheduleRulesCheck();
+    });
+}
+
+void Bridge::ReloadRules()
+{
+    auto loaded = rules_->Load();
+    std::string text = "[winserial] highlight rules reloaded: " + std::to_string(loaded.ruleCount) + " rules (" +
+                       (loaded.fileFound ? "" : "file removed, built-in ") + "sets: " + SetsText() + ")\r\n";
+    for (const auto &m : loaded.messages)
+        text += "  " + m + "\r\n";
+    FlushPending();
+    highlighter_.SetRules(loaded.compiled.matcher, loaded.compiled.styles);
+    WriteLocal(text);
+}
+
 void Bridge::Finish(End end, std::string error)
 {
     if (done_)
@@ -205,6 +255,7 @@ void Bridge::Finish(End end, std::string error)
     end_ = end;
     error_ = std::move(error);
     flushTimer_.cancel();
+    rulesTimer_.cancel();
     link_.Close(); // cancels the pending read
     work_.reset();
 }

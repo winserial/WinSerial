@@ -18,6 +18,9 @@ enum class Action
     ListPorts, // --list-ports
     ShowHelp,
     ShowVersion,
+    CheckRules, // --check-rules
+    TestRules,  // --test-rules <text>
+    InitRules,  // --init-rules
 };
 
 struct Options
@@ -29,6 +32,8 @@ struct Options
     bool echo = false;                                 // --echo: local echo (line mode)
     serial::EnterMode enter = serial::EnterMode::Cr;   // --enter
     bool highlight = true;                             // --no-highlight
+    std::vector<std::string> highlightSets{"default"}; // --highlight a,b
+    std::string testText;                              // --test-rules
 };
 
 struct ParseResult

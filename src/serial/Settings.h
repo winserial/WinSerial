@@ -77,4 +77,8 @@ std::optional<std::string> CheckSettings(const LineSettings &settings);
 // "115200 8N1" (+ ", XON/XOFF" or ", RTS/CTS")
 std::string Describe(const LineSettings &settings);
 
+// Microseconds one character takes on the line: start bit, data bits, parity bit, stop bits.
+// 115200 8N1 -> about 87; 9600 8N1 -> about 1042.
+double CharTimeMicroseconds(const LineSettings &settings);
+
 } // namespace winserial::serial

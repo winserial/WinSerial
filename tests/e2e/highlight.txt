@@ -1,0 +1,24 @@
+#! args: --test-pipe ${PIPE} --highlight default
+# The new highlighter (docs/PLAN.md M2): keywords split across reads, the device's own colors,
+# full-screen apps, and --no-highlight / Ctrl+] f.
+expect fake device ready
+
+# "do" + 5 ms + "wn": held back briefly, then colored as one word
+send split\r
+expect port is down now
+expect-raw \e[31mdown
+
+# A keyword inside the device's own colors is colored, and the text after it keeps them
+send colors\r
+expect blue text with error inside
+expect-raw \e[31merror
+
+# Inside the alternate screen (vi, less) nothing is colored; after it, highlighting is back
+mark
+send fullscreen\r
+expect back: error
+reject-raw inside: \e[31merror
+expect-raw back: \e[31merror
+
+send \x1dx
+exit 0

@@ -143,6 +143,13 @@ std::optional<std::string> CheckSettings(const LineSettings &settings)
     return std::nullopt;
 }
 
+double CharTimeMicroseconds(const LineSettings &settings)
+{
+    double bits = 1.0 + settings.dataBits + (settings.parity == Parity::None ? 0.0 : 1.0);
+    bits += settings.stopBits == StopBits::One ? 1.0 : settings.stopBits == StopBits::OnePointFive ? 1.5 : 2.0;
+    return settings.baud == 0 ? 0.0 : bits * 1e6 / settings.baud;
+}
+
 std::string Describe(const LineSettings &settings)
 {
     std::string s = std::to_string(settings.baud) + " " + FormatFrame(settings);

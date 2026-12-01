@@ -54,7 +54,8 @@ winserial [options] COM5[:baud[:frame]] Open a port, e.g. COM5, COM5:115200, COM
   --flow <mode>           Flow control: none (default), xonxoff, rtscts
   --echo                  Local echo: edit a line locally, send it with Enter; --no-echo
   --enter <cr|lf|crlf>    What the Enter key sends (default cr)
-  --no-highlight          Turn off keyword highlighting
+  --highlight <sets>      Highlight rule sets, comma separated (default: default)
+  --no-highlight          Turn off keyword highlighting (Ctrl+] f turns it on)
   --list-ports            List the COM ports with their names and USB ids
   -V, --version           Show version
   -h, --help              Show this help
@@ -113,6 +114,20 @@ WinSerial features an **Auto Keyword Highlighting** system that intelligently sc
 | 🟢 **Green** <br>*(Success & Enabled)* | Highlights successful operations and active states. | `enabled`, `connected`, `up`, `yes`, `ok`, `success` |
 | 🟡 **Yellow** <br>*(Network Identifiers)* | Highlights network addresses and topology terms for easy tracking. | `localhost`, `vlan`<br>**Patterns:** IPv4 Addresses, MAC Addresses |
 | 🔵 **Cyan** <br>*(Config & Commands)* | Highlights common network equipment commands and configuration terms. | `ip address`, `show`, `interface`, `route`, `spanning-tree` |
+
+Highlighting never breaks the device's own colors or escape sequences, adds no visible typing
+delay, and pauses while a full-screen app (vim, less, htop) uses the alternate screen.
+
+### Custom rules
+
+Put your own rule sets in `%APPDATA%\WinSerial\highlight.json`; WinSerial reloads the file while
+a session is open. See [docs/highlight-rules.md](docs/highlight-rules.md).
+
+```powershell
+winserial --init-rules                          # create a commented starter file
+winserial --check-rules                         # validate it and preview the colors
+winserial --highlight default,kernel COM5       # 'kernel' (boot messages) is in the starter file
+```
 
 ## 👨‍💻 Development
 
@@ -183,12 +198,12 @@ src/
   main.cpp          entry point
   app/              session (port <-> console bridge, Ctrl+] commands), banner
   cli/              command-line parsing
-  config/           dialog settings in the Registry (HKCU\SOFTWARE\WinSerial)
+  config/           highlight.json, dialog settings in the Registry (HKCU\SOFTWARE\WinSerial)
   console/          console modes, raw input thread, UTF-8 safe output
-  highlight/        keyword highlighting
+  highlight/        VT scanner, PCRE2 rule engine, highlighter
   serial/           port or test pipe, line settings, port list, local echo (line mode)
   ui/               settings dialog
-  util/             UTF-8 helpers
+  util/             UTF-8 helpers, folders
   resources/        icon, dialog, version info, application manifest
 tests/              Catch2 unit tests and PowerShell checks (run with CTest)
 tests/e2e/          end-to-end scripts: WinSerial against a fake device on a named pipe
