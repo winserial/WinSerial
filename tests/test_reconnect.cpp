@@ -115,3 +115,16 @@ TEST_CASE("Auto-reconnect: on by default, --no-reconnect, profile field", "[reco
     REQUIRE(bad.errors.size() == 1);
     CHECK(bad.errors[0].find("autoReconnect") != std::string::npos);
 }
+
+TEST_CASE("FindMovedPort keeps the channel of a dual-UART FTDI chip", "[reconnect]")
+{
+    // An FT2232 has one serial number for both UARTs; the channel letter tells them apart.
+    auto a = Port("COM9", "0403:6010", "FT55AA11");
+    a.usbInterface = "A";
+    auto b = Port("COM10", "0403:6010", "FT55AA11");
+    b.usbInterface = "B";
+    const auto id = app::IdentityOf({Port("COM4", "0403:6010", "FT55AA11"), a, b}, "COM10");
+    CHECK(id.usbInterface == "B");
+    CHECK(app::FindMovedPort({a, b}, id, "COM8") == "COM10");
+    CHECK_FALSE(app::FindMovedPort({a}, id, "COM8")); // only channel A is back: not this session's
+}

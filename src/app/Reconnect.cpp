@@ -81,7 +81,7 @@ PortIdentity IdentityOf(const std::vector<serial::PortInfo> &ports, const std::s
     for (const auto &p : ports)
     {
         if (SameText(p.name, portName))
-            return {p.usbId, p.serial};
+            return {p.usbId, p.serial, p.usbInterface};
     }
     return {};
 }
@@ -93,7 +93,8 @@ std::optional<std::string> FindMovedPort(const std::vector<serial::PortInfo> &po
         return std::nullopt;
     for (const auto &p : ports)
     {
-        if (!SameText(p.name, portName) && SameText(p.usbId, identity.usbId) && p.serial == identity.serial)
+        if (!SameText(p.name, portName) && SameText(p.usbId, identity.usbId) && p.serial == identity.serial &&
+            p.usbInterface == identity.usbInterface)
             return p.name;
     }
     return std::nullopt;

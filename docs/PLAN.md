@@ -675,6 +675,17 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
       reopen, the shell answers again; paste delay 5 ms: a ~1,000-character pasted `echo` line
       comes back complete. Bash redraws the long command line out of place (its idea of the width
       is not Windows Terminal's), which is the board's readline, not lost bytes.
+- [x] Review of `develop` before 2.1.0-rc1 (independent review, findings checked in the code):
+      log file shared for reading (`_wfsopen`, `_SH_DENYWR`); a failed log write closes the log
+      and says so; log lines capped at 16 KB; keys typed as a session ends are run (and dropped)
+      before the bridge is destroyed (`io_.poll()`), not by the next connection's loop; a
+      `Ctrl+] p` Apply while the port is gone is kept for the reopened port (`PortSettingsInbox`,
+      one per session); rules may share group names (`PCRE2_DUPNAMES`), backreferences are refused
+      (the joined pattern renumbers groups); the FTDI channel letter is part of the port identity
+      (an FT2232's two UARTs share a serial number); Windows error texts via `FormatMessageW`, so
+      Windows 10 1809 (LTSC 2019, still allowed by the installer) shows them right; top-level keys
+      of `profiles.json` kept on save (comments are not; documented); `--delete` of an unknown
+      profile exits 2; the "Tag release" workflow leaves its own job out of the CI check.
 - [ ] Manual: a board that resets on DTR/RTS (ESP32 / Arduino), `--dtr off --rts off` on open.
       Skipped for now (2026-12-02): no such board at hand.
 - **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.

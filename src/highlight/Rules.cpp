@@ -141,7 +141,8 @@ private:
     pcre2_match_context *context_ = nullptr;
 };
 
-constexpr uint32_t kCompileOptions = PCRE2_UTF | PCRE2_MATCH_INVALID_UTF;
+// DUPNAMES: two rules may use the same group name once they are joined into one pattern.
+constexpr uint32_t kCompileOptions = PCRE2_UTF | PCRE2_MATCH_INVALID_UTF | PCRE2_DUPNAMES;
 
 } // namespace
 
@@ -259,8 +260,17 @@ CompiledRules CompileRules(const std::vector<Rule> &rules)
             continue;
         }
         uint32_t captures = 0;
+        uint32_t backrefs = 0;
         pcre2_pattern_info(one, PCRE2_INFO_CAPTURECOUNT, &captures);
+        pcre2_pattern_info(one, PCRE2_INFO_BACKREFMAX, &backrefs);
         pcre2_code_free(one);
+        if (backrefs > 0)
+        {
+            // All rules are joined into one pattern, which renumbers the groups: \1 would point
+            // at another rule's group, and the rule would quietly never match.
+            out.errors.push_back(label + "backreferences (\\1, \\k<name>) are not supported in highlight rules");
+            continue;
+        }
 
         combined += (combined.empty() ? "(" : "|(") + pattern + ")";
         groupOfRule.push_back(nextGroup);
