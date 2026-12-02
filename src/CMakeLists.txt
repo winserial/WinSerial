@@ -86,6 +86,9 @@ target_compile_definitions(winserial_core PUBLIC
     UNICODE _UNICODE
     WIN32_LEAN_AND_MEAN NOMINMAX
     _WIN32_WINNT=0x0A00   # Windows 10
+    # Windows error texts from Boost.System in UTF-8, not the ANSI code page: that is UTF-8 only
+    # through the manifest on Windows 10 1903 and later, and the installer allows 1809.
+    BOOST_SYSTEM_USE_UTF8
 )
 target_compile_options(winserial_core PUBLIC /W4 /permissive- /utf-8)
 target_link_libraries(winserial_core PUBLIC Boost::boost PCRE2::8BIT nlohmann_json::nlohmann_json

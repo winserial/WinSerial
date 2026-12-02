@@ -41,6 +41,15 @@ namespace winserial::app
 {
 class RulesSource;
 
+// Runs the handlers still queued on `io` after its run() returned (e.g. keys posted as a session
+// ended). A run() that returns leaves the io_context stopped, and a stopped io_context runs
+// nothing, so it is restarted first.
+inline void RunLeftoverHandlers(boost::asio::io_context &io)
+{
+    io.restart();
+    io.poll();
+}
+
 struct SessionOptions
 {
     std::string portText;     // "COM6 (Prolific USB-to-Serial Comm Port)", shown by Ctrl+] i
