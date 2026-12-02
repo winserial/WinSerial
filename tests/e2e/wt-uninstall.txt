@@ -1,0 +1,6 @@
+#! before: --wt-install
+#! args: --wt-uninstall
+#! no-device
+# --wt-uninstall removes the fragment. Without a settings.json there is nothing to clean up.
+expect Removed the WinSerial profiles from Windows Terminal.
+exit 0

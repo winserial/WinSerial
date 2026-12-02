@@ -1,0 +1,11 @@
+#! before: --wt-install
+#! before: --save pi4 COM3 --name Pi4-console
+#! before: --save tmp COM4
+#! before: --delete tmp
+#! args: --list
+#! no-device
+# After --wt-install, saving and deleting profiles keeps the fragment up to date.
+expect pi4
+exit 0
+expect-file ${WT}/Fragments/winserial.json "name": "WinSerial: Pi4-console"
+reject-file ${WT}/Fragments/winserial.json "name": "WinSerial: tmp"
