@@ -55,6 +55,9 @@ struct Options
     std::vector<std::string> highlightSets{"default"}; // --highlight a,b
     bool highlightSetsGiven = false;
 
+    std::optional<bool> dtr;            // --dtr on|off: DTR when the port opens
+    std::optional<bool> rts;            // --rts on|off
+    std::optional<unsigned> pasteDelayMs; // --paste-delay <ms>
     std::optional<bool> log;            // --log / --no-log: session log to a file
     bool logNoTimestamps = false;       // --log-no-timestamps: no times in the log file
     bool screenTimestamps = false;      // --timestamps: time at the start of each line on screen

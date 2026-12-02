@@ -5,6 +5,7 @@
 
 #include "app/EscapeKeys.h"
 #include "log/SessionLog.h"
+#include "picker/ProfileForm.h"
 #include "serial/LineMode.h"
 #include "serial/Settings.h"
 
@@ -15,6 +16,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -45,6 +47,9 @@ struct SessionOptions
     std::string settingsText; // "115200 8N1"
     bool echo = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
+    serial::LineSettings settings; // Ctrl+] p starts from these (not applied to a test pipe)
+    serial::ControlLines lines;    // DTR and RTS now
+    unsigned pasteDelayMs = 0;     // pause after each character sent
     bool reconnect = true; // wait for the port to come back when it is lost (shown by Ctrl+] i)
     int reconnects = 0;    // times the port was opened again in this session
     // How long to wait for more data before showing a held-back partial line (FlushDelay()).
@@ -89,8 +94,14 @@ public:
     void SetOnConnect(std::string input) { onConnect_ = std::move(input); }
     static constexpr std::chrono::milliseconds kOnConnectQuiet{500};
     static constexpr std::chrono::milliseconds kOnConnectMaxWait{3000};
-    // Ctrl+] e may have changed it; the next connection of the session keeps it.
-    bool Echo() const { return options_.echo; }
+    ~Bridge();
+    Bridge(const Bridge &) = delete;
+    Bridge &operator=(const Bridge &) = delete;
+
+    // Ctrl+] e, d, s and p may have changed them; the next connection of the session keeps them.
+    const SessionOptions &Options() const { return options_; }
+
+    static constexpr std::chrono::milliseconds kBreakTime{250};
 
     static constexpr std::chrono::milliseconds kRulesCheckInterval{1000};
 
@@ -108,6 +119,11 @@ private:
     void ReloadRules();
     void Finish(End end, std::string error);
     void ToggleLog();
+    void SendBreak();
+    void ToggleDtr();
+    void ToggleRts();
+    void OpenPortSettings();
+    void ApplyPortSettings(const picker::PortSettings &p);
     void ArmOnConnect(std::chrono::steady_clock::time_point when);
     std::string InfoText() const;
     std::string SetsText() const; // "default,kernel"
@@ -123,6 +139,12 @@ private:
     boost::asio::steady_timer flushTimer_;
     boost::asio::steady_timer rulesTimer_;
     boost::asio::steady_timer onConnectTimer_;
+    boost::asio::steady_timer breakTimer_;
+    boost::asio::steady_timer pasteTimer_;
+    bool breaking_ = false; // a break is on: writes wait
+    // Lets the port settings dialog (own thread) hand its result to this bridge while it exists.
+    struct DialogLink;
+    std::shared_ptr<DialogLink> dialogLink_;
     std::chrono::steady_clock::time_point onConnectDeadline_;
     std::string onConnect_; // not sent yet
     log::ScreenTimestamper ownStamper_;

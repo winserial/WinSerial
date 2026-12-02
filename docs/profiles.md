@@ -42,6 +42,9 @@ renamed), one tab after the other.
       "localEcho": false,          // line mode for devices that do not echo
       "enter": "cr",               // what Enter sends: cr, lf, crlf
       "autoReconnect": true,       // wait for the port to come back when it is lost
+      "dtr": true,                 // DTR when the port opens (some boards reset on DTR/RTS)
+      "rts": true,                 // RTS when the port opens (not used with rtscts)
+      "pasteDelayMs": 0,           // pause after each character sent, 0-1000
       "highlight": ["default", "kernel"],  // rule sets from highlight.json (default: ["default"])
       "log": { "enabled": true, "timestamps": true },  // session log from the start (default: off),
                                    // with the time on each line (default: true)

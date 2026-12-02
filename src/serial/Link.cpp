@@ -22,7 +22,8 @@ std::string SystemMessage(unsigned long code)
 }
 
 // Applies the settings to an open COM handle. Returns false and sets *error on failure.
-bool ApplySettings(HANDLE h, const std::string &portName, const LineSettings &settings, std::string *error)
+bool ApplySettings(HANDLE h, const std::string &portName, const LineSettings &settings, const ControlLines &lines,
+                   std::string *error)
 {
     DCB dcb{};
     dcb.DCBlength = sizeof(dcb);
@@ -31,7 +32,7 @@ bool ApplySettings(HANDLE h, const std::string &portName, const LineSettings &se
         *error = portName + ": cannot read the port settings: " + SystemMessage(::GetLastError());
         return false;
     }
-    const DcbFields f = ToDcbFields(settings);
+    const DcbFields f = ToDcbFields(settings, lines);
     dcb.BaudRate = f.baud;
     dcb.ByteSize = f.byteSize;
     dcb.Parity = f.parity;
@@ -40,14 +41,14 @@ bool ApplySettings(HANDLE h, const std::string &portName, const LineSettings &se
     dcb.fParity = f.parity != NOPARITY;
     dcb.fOutxCtsFlow = f.outxCtsFlow;
     dcb.fOutxDsrFlow = FALSE;
-    dcb.fDtrControl = DTR_CONTROL_ENABLE;
+    dcb.fDtrControl = f.dtrEnable ? DTR_CONTROL_ENABLE : DTR_CONTROL_DISABLE;
     dcb.fDsrSensitivity = FALSE;
     dcb.fTXContinueOnXoff = TRUE;
     dcb.fOutX = f.xonXoff;
     dcb.fInX = f.xonXoff;
     dcb.fErrorChar = FALSE;
     dcb.fNull = FALSE;
-    dcb.fRtsControl = f.rtsHandshake ? RTS_CONTROL_HANDSHAKE : RTS_CONTROL_ENABLE;
+    dcb.fRtsControl = f.rtsHandshake ? RTS_CONTROL_HANDSHAKE : f.rtsEnable ? RTS_CONTROL_ENABLE : RTS_CONTROL_DISABLE;
     dcb.fAbortOnError = FALSE;
     if (!::SetCommState(h, &dcb))
     {
@@ -138,7 +139,7 @@ std::string DescribeLostError(const boost::system::error_code &ec)
     return ec.message();
 }
 
-DcbFields ToDcbFields(const LineSettings &settings)
+DcbFields ToDcbFields(const LineSettings &settings, const ControlLines &lines)
 {
     DcbFields f;
     f.baud = settings.baud;
@@ -160,16 +161,53 @@ DcbFields ToDcbFields(const LineSettings &settings)
     f.outxCtsFlow = settings.flow == FlowControl::RtsCts;
     f.rtsHandshake = settings.flow == FlowControl::RtsCts;
     f.xonXoff = settings.flow == FlowControl::XonXoff;
+    f.dtrEnable = lines.dtr;
+    f.rtsEnable = lines.rts;
     return f;
 }
 
-Link::Link(boost::asio::io_context &io, void *handle, std::string name)
-    : stream_(io, static_cast<HANDLE>(handle)), name_(std::move(name))
+Link::Link(boost::asio::io_context &io, void *handle, std::string name, bool isPort)
+    : stream_(io, static_cast<HANDLE>(handle)), name_(std::move(name)), isPort_(isPort)
 {
 }
 
+bool Link::Escape(unsigned long function, const char *what, std::string *error)
+{
+    if (!isPort_)
+        return true;
+    if (::EscapeCommFunction(stream_.native_handle(), function))
+        return true;
+    *error = name_ + ": cannot " + what + ": " + SystemMessage(::GetLastError());
+    return false;
+}
+
+bool Link::SetDtr(bool on, std::string *error)
+{
+    return Escape(on ? SETDTR : CLRDTR, on ? "set DTR" : "clear DTR", error);
+}
+
+bool Link::SetRts(bool on, std::string *error)
+{
+    return Escape(on ? SETRTS : CLRRTS, on ? "set RTS" : "clear RTS", error);
+}
+
+bool Link::SetBreak(bool on, std::string *error)
+{
+    return Escape(on ? SETBREAK : CLRBREAK, on ? "send a break" : "end the break", error);
+}
+
+bool Link::Reconfigure(const LineSettings &settings, const ControlLines &lines, std::string *error)
+{
+    if (auto problem = CheckSettings(settings))
+    {
+        *error = name_ + ": " + *problem;
+        return false;
+    }
+    return !isPort_ || ApplySettings(stream_.native_handle(), name_, settings, lines, error);
+}
+
 std::unique_ptr<Link> Link::OpenPort(boost::asio::io_context &io, const std::string &portName,
-                                     const LineSettings &settings, std::string *error)
+                                     const LineSettings &settings, std::string *error, const ControlLines &lines)
 {
     const int number = PortNumber(portName);
     if (number == 0)
@@ -191,12 +229,12 @@ std::unique_ptr<Link> Link::OpenPort(boost::asio::io_context &io, const std::str
         *error = DescribeOpenError(name, ::GetLastError());
         return nullptr;
     }
-    if (!ApplySettings(h, name, settings, error))
+    if (!ApplySettings(h, name, settings, lines, error))
     {
         ::CloseHandle(h);
         return nullptr;
     }
-    return std::unique_ptr<Link>(new Link(io, h, name));
+    return std::unique_ptr<Link>(new Link(io, h, name, true));
 }
 
 std::unique_ptr<Link> Link::OpenPipe(boost::asio::io_context &io, const std::string &pipeName, std::string *error)
@@ -209,7 +247,7 @@ std::unique_ptr<Link> Link::OpenPipe(boost::asio::io_context &io, const std::str
         *error = "cannot open test pipe " + pipeName + ": " + SystemMessage(::GetLastError());
         return nullptr;
     }
-    return std::unique_ptr<Link>(new Link(io, h, "pipe:" + pipeName));
+    return std::unique_ptr<Link>(new Link(io, h, "pipe:" + pipeName, false));
 }
 
 void Link::AsyncRead(boost::asio::mutable_buffer buffer, Handler handler)

@@ -641,6 +641,8 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
       "stopped waiting for COM3 after 2 s", exit; `--no-reconnect`: exits at once. A first run
       showed no trace of the ~70 s gap, so the reopened line now says how long the port was gone.
 - [ ] Manual: H4b (adapter back under another COM number) and a board that resets over USB.
+      Skipped for now (2026-12-02): here the FTDI adapter keeps its COM number on every USB port
+      and hub, and no board that resets over USB is at hand.
 - [x] Session log, timestamps (`Ctrl+] l`, `Ctrl+] t`), on-connect commands (M5 PR 2):
       `log/LogText` and `log/SessionLog` from WinSSH. The log is the device's bytes as plain text
       lines (escape sequences dropped, full-screen apps noted), with `[HH:MM:SS.mmm]` on each line
@@ -653,8 +655,28 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
       opening, on the first open only (after a reconnect the console is usually still in the same
       state; typing into a running command or a fresh SysRq could do harm). Tests: unit
       (`test_log`), e2e `session-log`, `on-connect-reconnect`.
-- [ ] Manual: `--log` + `--on-connect` on a board; unplug / replug while logging (Done when below).
-- [ ] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session.
+- [x] Manual (2026-12-02): `--log` + `--on-connect` on the Linux board (COM3), unplug / replug
+      while logging: same tab, same log file (checklist H7).
+- [x] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session (M5 PR 3):
+      `serial::Link` `SetBreak` / `SetDtr` / `SetRts` (`EscapeCommFunction`) and `Reconfigure`
+      (`SetCommState` on the open handle); on the test pipe they change nothing. `Ctrl+] b`: break
+      for 250 ms, typed keys wait for it. `Ctrl+] d` / `s`: toggle DTR / RTS (RTS refused with
+      RTS/CTS). `--dtr` / `--rts on|off`, profile `dtr` / `rts`: state on open (DCB
+      `fDtrControl` / `fRtsControl`). `--paste-delay <ms>`, profile `pasteDelayMs` (0-1000): one
+      byte per write, then a pause. `Ctrl+] p`: `picker/PortSettingsDialog` (shared helpers moved to
+      `picker/DialogUtil`) runs on its own thread so the port is still read; its result is posted to
+      the session's thread and dropped if the connection ended meanwhile. Changes last for the
+      session (kept across reconnects), not saved to the profile. `Ctrl+] i` shows the control
+      lines and paste delay. Not in the profile dialog yet (profile JSON and command line only).
+      Tests: unit (`test_line_control`), e2e `line-control`, `rts-flow`.
+- [x] Manual (2026-12-02), Linux board console on COM3 (FTDI), checklist H8: `Ctrl+] b` then
+      `h` prints `sysrq: HELP` (twice); DTR and RTS toggle and report (the board ignores them);
+      `Ctrl+] p`: Apply without changes says "not changed", 115200 -> 9600 -> 115200 without a
+      reopen, the shell answers again; paste delay 5 ms: a ~1,000-character pasted `echo` line
+      comes back complete. Bash redraws the long command line out of place (its idea of the width
+      is not Windows Terminal's), which is the board's readline, not lost bytes.
+- [ ] Manual: a board that resets on DTR/RTS (ESP32 / Arduino), `--dtr off --rts off` on open.
+      Skipped for now (2026-12-02): no such board at hand.
 - **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.
 
 ### Backlog

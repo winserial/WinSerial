@@ -20,6 +20,8 @@ struct OpenPlan
     bool echo = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
     bool reconnect = true; // wait for the port to come back when it is lost
+    serial::ControlLines lines; // DTR and RTS when the port opens
+    unsigned pasteDelayMs = 0;  // pause after each character sent
     bool logEnabled = false;            // session log from the start
     bool logTimestamps = true;          // times in the log file
     bool screenTimestamps = false;      // times on screen from the start

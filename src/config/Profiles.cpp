@@ -21,7 +21,8 @@ using nlohmann::json;
 const std::set<std::string> kKnownFields = {"id",         "name",     "port",        "baud",      "dataBits",
                                             "parity",     "stopBits", "flowControl", "localEcho", "enter",
                                             "highlight",  "autoReconnect", "log",
-                                            "screenTimestamps", "onConnect"};
+                                            "screenTimestamps", "onConnect", "dtr",
+                                            "rts",        "pasteDelayMs"};
 
 std::string StringOr(const json &j, const char *key, const std::string &fallback)
 {
@@ -220,6 +221,31 @@ ProfileFile ParseProfiles(std::string_view text)
             for (const json &v : h)
                 p.highlight.push_back(v.get<std::string>());
         }
+        bool linesOk = true;
+        for (auto [key, field] : {std::pair{"dtr", &p.lines.dtr}, std::pair{"rts", &p.lines.rts}})
+        {
+            if (!j.contains(key))
+                continue;
+            if (!j[key].is_boolean())
+            {
+                fail(std::string("\"") + key + "\" must be true or false");
+                linesOk = false;
+                break;
+            }
+            *field = j[key].get<bool>();
+        }
+        if (!linesOk)
+            continue;
+        if (j.contains("pasteDelayMs"))
+        {
+            const json &d = j["pasteDelayMs"];
+            if (!d.is_number_unsigned() || d.get<unsigned long long>() > serial::kMaxPasteDelayMs)
+            {
+                fail("\"pasteDelayMs\" must be 0 to " + std::to_string(serial::kMaxPasteDelayMs));
+                continue;
+            }
+            p.pasteDelayMs = d.get<unsigned>();
+        }
         if (j.contains("screenTimestamps"))
         {
             if (!j["screenTimestamps"].is_boolean())
@@ -311,6 +337,12 @@ std::string SerializeProfiles(const std::vector<Profile> &profiles)
             j["enter"] = serial::ToString(p.enter);
         if (!p.autoReconnect)
             j["autoReconnect"] = false;
+        if (!p.lines.dtr)
+            j["dtr"] = false;
+        if (!p.lines.rts)
+            j["rts"] = false;
+        if (p.pasteDelayMs > 0)
+            j["pasteDelayMs"] = p.pasteDelayMs;
         if (!p.highlight.empty())
             j["highlight"] = p.highlight;
         if (p.logEnabled || !p.logTimestamps)

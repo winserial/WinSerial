@@ -22,6 +22,8 @@ struct Profile
     bool localEcho = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
     bool autoReconnect = true;          // wait for the port to come back when it is lost
+    serial::ControlLines lines;         // "dtr", "rts": state when the port opens
+    unsigned pasteDelayMs = 0;          // pause after each character sent
     bool logEnabled = false;            // "log": { "enabled": ... } session log to a file
     bool logTimestamps = true;          // "log": { "timestamps": ... } time at the start of each logged line
     bool screenTimestamps = false;      // time at the start of each output line on screen

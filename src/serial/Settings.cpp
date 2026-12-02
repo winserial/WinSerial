@@ -209,4 +209,10 @@ std::string Describe(const LineSettings &settings)
     return s;
 }
 
+std::string Describe(const ControlLines &lines, FlowControl flow)
+{
+    return std::string("DTR ") + (lines.dtr ? "on" : "off") + ", RTS " +
+           (flow == FlowControl::RtsCts ? "flow control" : lines.rts ? "on" : "off");
+}
+
 } // namespace winserial::serial

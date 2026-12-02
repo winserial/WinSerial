@@ -54,6 +54,7 @@ enum FormField
     kFieldDataBits,
     kFieldStopBits,
     kFieldHighlight,
+    kFieldPasteDelay,
 };
 
 // "COM5", "com5" or "USB Serial Port (COM5)" -> "COM5"; empty when there is no port name.
@@ -68,6 +69,33 @@ config::Profile ProfileFromForm(const ProfileForm &form, const config::Profile *
 
 // The "Type after opening" box: one command per line, blank lines dropped.
 std::vector<std::string> SplitCommands(const std::string &text);
+
+// Ctrl+] p: the settings of the open port, changed without closing it.
+struct PortSettings
+{
+    serial::LineSettings settings;
+    serial::ControlLines lines;
+    serial::EnterMode enter = serial::EnterMode::Cr;
+    unsigned pasteDelayMs = 0;
+};
+
+struct PortSettingsForm
+{
+    std::string baud = "115200";
+    int dataBits = 8;
+    serial::Parity parity = serial::Parity::None;
+    serial::StopBits stopBits = serial::StopBits::One;
+    serial::FlowControl flow = serial::FlowControl::None;
+    serial::EnterMode enter = serial::EnterMode::Cr;
+    bool dtr = true;
+    bool rts = true;
+    std::string pasteDelay = "0"; // milliseconds
+};
+
+PortSettingsForm FormFromPortSettings(const PortSettings &current);
+std::optional<FormError> ValidatePortSettings(const PortSettingsForm &form);
+// From a valid form.
+PortSettings PortSettingsFromForm(const PortSettingsForm &form);
 
 // A unique profile id from a name or port: "Pi4 console" -> "pi4-console", "COM5" -> "port-com5"
 // (an id cannot look like a port name: `winserial com5` opens the port).
