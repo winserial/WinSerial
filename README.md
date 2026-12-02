@@ -42,6 +42,7 @@ Choose one of the following installation methods that best suits your needs:
 
 1. Download the latest portable package (`WinSerial-portable-x.x.x.zip`) from the [Releases](https://github.com/winserial/WinSerial/releases) page.
 2. Extract the archive and run `WinSerial.exe`.
+3. Optional: `WinSerial.exe --wt-install` adds it to the Windows Terminal menu (see below).
 
 ### Command line
 
@@ -71,6 +72,21 @@ COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
 
 Exit codes: `0` after `Ctrl+]` `x`, `2` for a wrong command line or an unknown profile, `255`
 when the port cannot be opened or is lost (e.g. the USB adapter was unplugged).
+
+### Windows Terminal
+
+```powershell
+winserial --wt-install      # add WinSerial and your profiles to the Windows Terminal menu
+winserial --wt-uninstall    # remove them
+```
+
+`--wt-install` writes a [JSON fragment](https://learn.microsoft.com/windows/terminal/json-fragment-extensions)
+(`%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\WinSerial\winserial.json`): a **WinSerial**
+entry that opens the picker, and a **WinSerial: &lt;name&gt;** entry for each profile, which
+follows your profiles when you save or delete them. Open a new Windows Terminal window to see
+them. Windows Terminal's `settings.json` is not changed, except once: the **WinSerial** entry
+that WinSerial 1.x added there is removed (only that entry; a backup is saved next to it as
+`settings.json.winserial-1x.bak`), so the menu does not show WinSerial twice.
 
 ### Profiles
 
@@ -236,7 +252,9 @@ cmake --build --preset release
 
 `ctest` also runs the scripts in `tests\e2e`: each starts a fake device (`fake-device.ps1`) on a
 named pipe and drives WinSerial (`--test-pipe`) in a pseudo console, so no serial port is needed.
-Scripts in `tests\e2e\device` need a real Linux serial console:
+Each script gets its own settings folder and Windows Terminal folders under `build\e2e`, so your
+own profiles and Windows Terminal are never touched. Scripts in `tests\e2e\device` need a real
+Linux serial console:
 
 ```powershell
 .\tests\e2e\run.ps1 -Script tests\e2e\basic-session.txt
@@ -256,6 +274,7 @@ src/
   serial/           port or test pipe, line settings, port list, local echo (line mode)
   picker/           picker (TUI) and the Win32 profile dialog
   util/             UTF-8 helpers, folders
+  wt/               Windows Terminal fragment, removal of the 1.x settings.json entry
   resources/        icon, profile dialog, version info, application manifest
 tests/              Catch2 unit tests and PowerShell checks (run with CTest)
 tests/e2e/          end-to-end scripts: WinSerial against a fake device on a named pipe

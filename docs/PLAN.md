@@ -559,7 +559,25 @@ Two PRs, like WinSSH's M4.
 
 ### M4 — Windows Terminal + installer
 
-- [ ] `wt/Fragment`, `--wt-install` / `--wt-uninstall`, auto-sync on profile changes.
+**PR 1 — Windows Terminal fragment:**
+
+- [x] `wt/Fragment` (from WinSSH; own UUID namespace, `winserial:picker` / `winserial:profile:<id>`),
+      `--wt-install` / `--wt-uninstall`, sync after `--save` / `--delete` and the picker's save and
+      delete (only when the fragment is installed). `WINSERIAL_WT_FRAGMENTS_DIR` for tests.
+- [x] `wt/LegacyProfile`: `--wt-install` removes the profile 1.x added to `settings.json` (7.2
+      step 2): only list entries named exactly "WinSerial" whose command line runs a
+      `WinSerial.exe`; the object is cut out of the text (comments, formatting, BOM, CRLF kept);
+      backup `settings.json.winserial-1x.bak`; a file it cannot parse is left alone. Store,
+      Preview and unpackaged WT; `WINSERIAL_WT_SETTINGS` for tests. WT's own stubs for fragment
+      profiles (no command line) and the user's entries (e.g. "WinSerial-dev") are kept.
+- [x] Tests: unit (GUIDs, fragment, cleanup cases: last/only item, trailing comma, quoted path,
+      older `profiles` array, invalid JSON, BOM/CRLF); e2e `wt-install`, `wt-sync`, `wt-uninstall`
+      with per-script WT folders (`run.ps1` sets them for every script, so `--save` in a test
+      never updates the real menu). Checked on a copy of this PC's `settings.json`: only the
+      8 lines of the 1.x entry removed.
+
+**PR 2 — installer:**
+
 - [ ] Per-user installer with 1.x migration (7.2); `package.ps1`; README rewrite; `v2.0.0-rc1`.
 
 ### M5 — Lab extras
