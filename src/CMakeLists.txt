@@ -47,12 +47,16 @@ add_library(winserial_core STATIC
     log/LogText.h
     log/SessionLog.cpp
     log/SessionLog.h
+    picker/DialogUtil.cpp
+    picker/DialogUtil.h
     picker/PickerLoop.cpp
     picker/PickerLoop.h
     picker/PickerModel.cpp
     picker/PickerModel.h
     picker/PickerView.cpp
     picker/PickerView.h
+    picker/PortSettingsDialog.cpp
+    picker/PortSettingsDialog.h
     picker/ProfileDialog.cpp
     picker/ProfileDialog.h
     picker/ProfileForm.cpp

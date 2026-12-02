@@ -8,6 +8,7 @@ add_executable(winserial_tests
     test_escape_keys.cpp
     test_help.cpp
     test_highlight.cpp
+    test_line_control.cpp
     test_line_mode.cpp
     test_log.cpp
     test_picker.cpp

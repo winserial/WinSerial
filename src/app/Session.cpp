@@ -47,7 +47,7 @@ std::unique_ptr<serial::Link> OpenLink(boost::asio::io_context &io, const OpenPl
 {
     if (!plan.testPipe.empty())
         return serial::Link::OpenPipe(io, plan.testPipe, error);
-    return serial::Link::OpenPort(io, plan.port, plan.settings, error);
+    return serial::Link::OpenPort(io, plan.port, plan.settings, error, plan.lines);
 }
 
 void RecordHistory(const OpenPlan &plan)
@@ -123,7 +123,7 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
     guard.EnableRawInput();
 
     OpenPlan plan = startPlan; // the port may move to another COM number; echo may be toggled
-    const std::string settings = plan.testPipe.empty() ? serial::Describe(plan.settings) : "(test pipe)";
+    std::string settings = plan.testPipe.empty() ? serial::Describe(plan.settings) : "(test pipe)";
     console::SetTitle("WinSerial: " + (plan.profileName.empty() ? link->Name() : plan.profileName));
     console::OutputWriter output;
     output.Write(BannerText(PlanLabel(plan, link->Name()), settings));
@@ -164,6 +164,9 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
         so.settingsText = settings;
         so.echo = plan.echo;
         so.enter = plan.enter;
+        so.settings = plan.settings;
+        so.lines = plan.lines;
+        so.pasteDelayMs = plan.pasteDelayMs;
         so.reconnect = plan.reconnect;
         so.reconnects = reconnects;
         so.flushDelay = FlushDelay(plan.testPipe.empty() ? std::optional(plan.settings) : std::nullopt);
@@ -177,7 +180,18 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
             bridge.SetOnConnect(OnConnectInput(plan.onConnect, plan.enter));
         const auto end = bridge.Run(input);
         output.Flush();
-        plan.echo = bridge.Echo();
+        // Ctrl+] e, d, s and p: the next connection keeps what was changed.
+        const SessionOptions &now = bridge.Options();
+        plan.echo = now.echo;
+        plan.enter = now.enter;
+        plan.lines = now.lines;
+        plan.pasteDelayMs = now.pasteDelayMs;
+        if (!(now.settings == plan.settings))
+        {
+            plan.settings = now.settings;
+            if (plan.testPipe.empty())
+                settings = serial::Describe(plan.settings);
+        }
         const std::string name = link->Name();
         if (end == Bridge::End::UserExit)
         {

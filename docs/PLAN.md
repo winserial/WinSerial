@@ -654,7 +654,19 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
       state; typing into a running command or a fresh SysRq could do harm). Tests: unit
       (`test_log`), e2e `session-log`, `on-connect-reconnect`.
 - [ ] Manual: `--log` + `--on-connect` on a board; unplug / replug while logging (Done when below).
-- [ ] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session.
+- [x] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session (M5 PR 3):
+      `serial::Link` `SetBreak` / `SetDtr` / `SetRts` (`EscapeCommFunction`) and `Reconfigure`
+      (`SetCommState` on the open handle); on the test pipe they change nothing. `Ctrl+] b`: break
+      for 250 ms, typed keys wait for it. `Ctrl+] d` / `s`: toggle DTR / RTS (RTS refused with
+      RTS/CTS). `--dtr` / `--rts on|off`, profile `dtr` / `rts`: state on open (DCB
+      `fDtrControl` / `fRtsControl`). `--paste-delay <ms>`, profile `pasteDelayMs` (0-1000): one
+      byte per write, then a pause. `Ctrl+] p`: `picker/PortSettingsDialog` (shared helpers moved to
+      `picker/DialogUtil`) runs on its own thread so the port is still read; its result is posted to
+      the session's thread and dropped if the connection ended meanwhile. Changes last for the
+      session (kept across reconnects), not saved to the profile. `Ctrl+] i` shows the control
+      lines and paste delay. Not in the profile dialog yet (profile JSON and command line only).
+      Tests: unit (`test_line_control`), e2e `line-control`, `rts-flow`.
+- [ ] Manual: release checklist H8 (break, DTR/RTS, `Ctrl+] p` on a real port).
 - **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.
 
 ### Backlog

@@ -41,6 +41,17 @@ void ApplySessionFlags(const cli::Options &o, bool &logEnabled, bool &logTimesta
         onConnect.clear();
 }
 
+// --dtr, --rts, --paste-delay over a profile's values (or the defaults).
+void ApplyLineFlags(const cli::Options &o, serial::ControlLines &lines, unsigned &pasteDelayMs)
+{
+    if (o.dtr)
+        lines.dtr = *o.dtr;
+    if (o.rts)
+        lines.rts = *o.rts;
+    if (o.pasteDelayMs)
+        pasteDelayMs = *o.pasteDelayMs;
+}
+
 } // namespace
 
 std::string OnConnectInput(const std::vector<std::string> &commands, serial::EnterMode enter)
@@ -66,6 +77,7 @@ OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
         plan.highlight = o.highlight;
         plan.highlightSets = o.highlightSets;
         ApplySessionFlags(o, plan.logEnabled, plan.logTimestamps, plan.screenTimestamps, plan.onConnect);
+        ApplyLineFlags(o, plan.lines, plan.pasteDelayMs);
         return plan;
     }
 
@@ -74,6 +86,8 @@ OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
     plan.echo = profile->localEcho;
     plan.enter = profile->enter;
     plan.reconnect = profile->autoReconnect;
+    plan.lines = profile->lines;
+    plan.pasteDelayMs = profile->pasteDelayMs;
     plan.logEnabled = profile->logEnabled;
     plan.logTimestamps = profile->logTimestamps;
     plan.screenTimestamps = profile->screenTimestamps;
@@ -87,6 +101,7 @@ OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
     if (o.reconnectGiven)
         plan.reconnect = o.reconnect;
     ApplySessionFlags(o, plan.logEnabled, plan.logTimestamps, plan.screenTimestamps, plan.onConnect);
+    ApplyLineFlags(o, plan.lines, plan.pasteDelayMs);
     if (o.highlightGiven)
         plan.highlight = o.highlight;
     if (o.highlightSetsGiven)
@@ -122,6 +137,7 @@ config::Profile ProfileFromOptions(const cli::Options &o, const config::Profile 
     if (o.reconnectGiven)
         p.autoReconnect = o.reconnect;
     ApplySessionFlags(o, p.logEnabled, p.logTimestamps, p.screenTimestamps, p.onConnect);
+    ApplyLineFlags(o, p.lines, p.pasteDelayMs);
     if (o.highlightSetsGiven)
         p.highlight = o.highlightSets;
     return p;
