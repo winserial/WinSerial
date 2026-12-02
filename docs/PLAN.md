@@ -627,7 +627,16 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
 
 ### M5 — Lab extras (2.1.0)
 
-- [ ] Auto-reconnect (port reappears; same COM or USB match D8), `Ctrl+] r`.
+- [x] Auto-reconnect (port reappears; same COM or USB match D8), `Ctrl+] r` (M5 PR 1):
+      `app/Reconnect` (from WinSSH): on by default, `--reconnect` / `--no-reconnect`, profile
+      `autoReconnect`, dialog check box. After a loss: terminal reset, then the port is tried every
+      second until it opens (Enter / `Ctrl+] r`: now, Esc / `Ctrl+] x`: stop, exit 255); same
+      settings, highlighter and echo state, same tab. D8 without a profile field: the USB VID:PID +
+      serial number seen when the port opened finds it under a new COM number ("COM3 is back as
+      COM7"); adapters without a serial number are only matched by name. `Ctrl+] i` shows the
+      reopen count. Tests: unit (`test_reconnect`), e2e `reconnect` (fake device `reboot`, then
+      `Ctrl+] r`), `reconnect-stop`; `port-lost` runs with `--no-reconnect`.
+- [ ] Manual: unplug/replug and board reset on real hardware (H4, H4b in the checklist).
 - [ ] Session log, timestamps (`Ctrl+] l`, `Ctrl+] t`), on-connect commands.
 - [ ] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session.
 - **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.

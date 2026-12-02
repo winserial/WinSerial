@@ -13,7 +13,8 @@ Record the result (date, candidate, hardware, anything odd) in the milestone of 
 | H1 | USB-UART adapter with TX and RX wired together (loopback) | Typed text comes back once; `Ctrl+]` `e` (local echo) shows each line twice; `Ctrl+]` `i` counts the bytes sent and received |
 | H2 | MCU board debug UART (e.g. 115200 8N1) | Boot log readable, highlighting on (`errors` red, IPs yellow); `Ctrl+]` `f` turns it off and on |
 | H3 | Linux board serial console | Shell prompt and colors (`ls --color`) kept; `less` and `vi` open, scroll and quit without leftover colors or broken lines; `--highlight default,kernel` colors the boot messages after a `reboot` |
-| H4 | Any adapter, during a session | Unplug the USB cable: the session says the device was unplugged and exits with code `255`; plug it back: it shows up again in the picker's Ports list without restarting the picker |
+| H4 | Any adapter, during a session | Unplug the USB cable: the session says the device was unplugged and waits; plug it back: the session goes on in the same tab. Unplug again and press Esc: exit code `255`. With `--no-reconnect`: exits with `255` at once. In the picker, the port leaves and comes back in the Ports list without restarting it |
+| H4b | Adapter with a serial number (FTDI), during a session | Unplug it and plug it into another USB port so it gets another COM number: `COM3 is back as COM7`, the session goes on |
 | H5 | Board at 921600 baud | A long log dump (e.g. `dmesg` a few times, or a 1 MB file with `cat`) shows no lost or mixed-up lines and no lag after it ends |
 | H6 | Two adapters | Picker lists both with driver names and USB ids; a profile whose port is not plugged in is dimmed; two WinSerial tabs on two ports at once |
 

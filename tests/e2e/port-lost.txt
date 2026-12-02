@@ -1,6 +1,6 @@
-#! args: --test-pipe ${PIPE}
+#! args: --test-pipe ${PIPE} --no-reconnect
 # The device goes away (unplugged USB adapter): WinSerial says so and exits with 255 instead of
-# hanging (docs/PLAN.md, B1).
+# hanging (docs/PLAN.md, B1), when auto-reconnect is off.
 expect fake device ready
 send bye\r
 expect bye

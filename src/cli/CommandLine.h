@@ -47,6 +47,8 @@ struct Options
     bool echoGiven = false;
     serial::EnterMode enter = serial::EnterMode::Cr; // --enter
     bool enterGiven = false;
+    bool reconnect = true; // --no-reconnect: exit when the port is lost
+    bool reconnectGiven = false;
     bool highlight = true; // --no-highlight
     bool highlightGiven = false;
     std::vector<std::string> highlightSets{"default"}; // --highlight a,b

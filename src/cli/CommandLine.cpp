@@ -228,6 +228,12 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             o.echoGiven = true;
             sessionFlags = true;
         }
+        else if (a == "--reconnect" || a == "--no-reconnect")
+        {
+            o.reconnect = a == "--reconnect";
+            o.reconnectGiven = true;
+            sessionFlags = true;
+        }
         else if (a == "--no-highlight")
         {
             o.highlight = false;
@@ -350,6 +356,8 @@ std::string UsageText()
            "  --echo                  Local echo: edit a line locally, send it with Enter\n"
            "                          (for devices that do not echo); --no-echo\n"
            "  --enter <cr|lf|crlf>    What the Enter key sends (default cr)\n"
+           "  --no-reconnect          Exit when the port is lost, instead of waiting for it to\n"
+           "                          come back and reopening it (the default); --reconnect\n"
            "  --highlight <sets>      Highlight rule sets, comma separated (default: default)\n"
            "  --no-highlight          Turn off keyword highlighting (Ctrl+] f turns it on)\n"
            "  --list-ports            List the COM ports with their names and USB ids\n"
@@ -372,7 +380,7 @@ std::string UsageText()
            "  winserial --check-rules            Check the file and preview each rule's color\n"
            "  winserial --test-rules \"<text>\"    Show <text> highlighted with the selected sets\n"
            "\n"
-           "In a session, press Ctrl+] then h for local commands (highlighting, echo, info, exit).\n";
+           "In a session, press Ctrl+] then h for local commands (highlighting, echo, info, reopen, exit).\n";
 }
 
 } // namespace winserial::cli

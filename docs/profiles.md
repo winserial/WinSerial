@@ -41,6 +41,7 @@ renamed), one tab after the other.
       "flowControl": "none",       // none, xonxoff, rtscts
       "localEcho": false,          // line mode for devices that do not echo
       "enter": "cr",               // what Enter sends: cr, lf, crlf
+      "autoReconnect": true,       // wait for the port to come back when it is lost
       "highlight": ["default", "kernel"]   // rule sets from highlight.json (default: ["default"])
     }
   ]

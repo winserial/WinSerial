@@ -3,6 +3,7 @@
 
 #include "app/Bridge.h"
 #include "app/Help.h"
+#include "app/Reconnect.h"
 #include "app/RulesSource.h"
 #include "config/HighlightConfig.h"
 #include "config/JsonFile.h"
@@ -12,6 +13,8 @@
 #include "highlight/Highlighter.h"
 #include "serial/Link.h"
 #include "serial/PortList.h"
+
+#include <chrono>
 
 namespace winserial::app
 {
@@ -57,19 +60,69 @@ void RecordHistory(const OpenPlan &plan)
         console::PrintError("winserial: " + error + "\n");
 }
 
-int RunSession(boost::asio::io_context &io, serial::Link &link, const OpenPlan &plan)
+namespace
+{
+
+// Opens the plan's port again after it was lost, trying every second until it opens or the user
+// stops (Esc). A USB adapter that comes back under another COM number is found by its serial
+// number. Returns nullptr when the user stopped; `plan.port` follows a moved port.
+std::unique_ptr<serial::Link> Reopen(boost::asio::io_context &io, OpenPlan &plan, const PortIdentity &identity,
+                                     std::string *note)
+{
+    const std::string label = plan.testPipe.empty() ? plan.port : "pipe:" + plan.testPipe;
+    const auto start = std::chrono::steady_clock::now();
+    bool waited = false;
+    for (;;)
+    {
+        std::string error;
+        auto link = OpenLink(io, plan, &error);
+        if (!link && plan.testPipe.empty())
+        {
+            if (const auto moved = FindMovedPort(serial::ListPorts(), identity, plan.port))
+            {
+                OpenPlan movedPlan = plan;
+                movedPlan.port = *moved;
+                std::string movedError;
+                if ((link = OpenLink(io, movedPlan, &movedError)))
+                {
+                    *note = plan.port + " is back as " + *moved;
+                    plan.port = *moved;
+                }
+            }
+        }
+        if (link)
+        {
+            if (waited)
+                console::Print("\r\x1b[K");
+            return link;
+        }
+        const auto seconds = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count());
+        waited = true;
+        if (WaitBeforeRetry(WaitingText(label, seconds, error), kRetryIntervalMs) == WaitChoice::Stop)
+        {
+            console::Print("\r\x1b[K");
+            return nullptr;
+        }
+    }
+}
+
+} // namespace
+
+int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, const OpenPlan &startPlan)
 {
     console::ConsoleModeGuard guard;
     guard.EnableVtOutput();
     guard.EnableRawInput();
 
+    OpenPlan plan = startPlan; // the port may move to another COM number; echo may be toggled
     const std::string settings = plan.testPipe.empty() ? serial::Describe(plan.settings) : "(test pipe)";
-    console::SetTitle("WinSerial: " + (plan.profileName.empty() ? link.Name() : plan.profileName));
+    console::SetTitle("WinSerial: " + (plan.profileName.empty() ? link->Name() : plan.profileName));
     console::OutputWriter output;
-    output.Write(BannerText(PlanLabel(plan, link.Name()), settings));
+    output.Write(BannerText(PlanLabel(plan, link->Name()), settings));
 
     // Rules from highlight.json (built-in ones without it). The highlighter always exists, so
-    // Ctrl+] f can turn it on after --no-highlight.
+    // Ctrl+] f can turn it on after --no-highlight. Both live across reconnects.
     RulesSource rules(config::HighlightConfigPath(), plan.highlightSets);
     const auto loaded = rules.Load();
     for (const auto &m : loaded.messages)
@@ -77,25 +130,60 @@ int RunSession(boost::asio::io_context &io, serial::Link &link, const OpenPlan &
     highlight::Highlighter highlighter(loaded.compiled.matcher, loaded.compiled.styles);
     highlighter.SetEnabled(plan.highlight);
 
-    SessionOptions so;
-    so.portText = PortText(link);
-    so.profileText = plan.profileId.empty() ? std::string() : plan.profileId + " (" + plan.profileName + ")";
-    so.settingsText = settings;
-    so.echo = plan.echo;
-    so.enter = plan.enter;
-    so.flushDelay = FlushDelay(plan.testPipe.empty() ? std::optional(plan.settings) : std::nullopt);
-
-    Bridge bridge(io, link, output, highlighter, &rules, so);
+    // The USB device behind the port, to find it again if it comes back under another number.
+    const PortIdentity identity = plan.testPipe.empty() ? IdentityOf(serial::ListPorts(), link->Name()) : PortIdentity{};
     console::InputReader input;
-    const auto end = bridge.Run(input);
-    output.Flush();
-    if (end == Bridge::End::Lost)
+    int reconnects = 0;
+    for (;;)
     {
-        console::PrintError("\r\n[winserial] " + bridge.Error() + "\r\n");
-        return kExitPortError;
+        SessionOptions so;
+        so.portText = PortText(*link);
+        so.profileText = plan.profileId.empty() ? std::string() : plan.profileId + " (" + plan.profileName + ")";
+        so.settingsText = settings;
+        so.echo = plan.echo;
+        so.enter = plan.enter;
+        so.reconnect = plan.reconnect;
+        so.reconnects = reconnects;
+        so.flushDelay = FlushDelay(plan.testPipe.empty() ? std::optional(plan.settings) : std::nullopt);
+
+        Bridge bridge(io, *link, output, highlighter, &rules, so);
+        const auto end = bridge.Run(input);
+        output.Flush();
+        plan.echo = bridge.Echo();
+        const std::string name = link->Name();
+        if (end == Bridge::End::UserExit)
+        {
+            console::Print("\r\n[winserial] closed " + name + "\r\n");
+            return kExitOk;
+        }
+        if (end == Bridge::End::Lost)
+        {
+            // The device may have gone away in the middle of a full-screen app or a color.
+            console::Print(TerminalResetSequence(highlighter.InAltScreen()));
+            console::PrintError("\r\n[winserial] " + bridge.Error() + "\r\n");
+            if (!plan.reconnect)
+                return kExitPortError;
+        }
+        else
+        {
+            console::Print("\r\n[winserial] reopening " + name + "\r\n");
+        }
+        link.reset(); // closed: a device that resets over USB can only come back once it is
+        highlighter.Reset();
+
+        std::string note;
+        link = Reopen(io, plan, identity, &note);
+        if (!link)
+        {
+            console::PrintError("[winserial] stopped waiting for " + name + "\r\n");
+            return kExitPortError;
+        }
+        ++reconnects;
+        if (plan.profileName.empty())
+            console::SetTitle("WinSerial: " + link->Name());
+        console::Print("\x1b[36m[winserial] " + (note.empty() ? "reopened " + link->Name() : note) +
+                       (plan.testPipe.empty() ? " (" + settings + ")" : std::string()) + "\x1b[0m\r\n");
     }
-    console::Print("\r\n[winserial] closed " + link.Name() + "\r\n");
-    return kExitOk;
 }
 
 int OpenAndRun(const OpenPlan &plan)
@@ -109,7 +197,7 @@ int OpenAndRun(const OpenPlan &plan)
         return kExitPortError;
     }
     RecordHistory(plan);
-    return RunSession(io, *link, plan);
+    return RunSession(io, std::move(link), plan);
 }
 
 } // namespace winserial::app

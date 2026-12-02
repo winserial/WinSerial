@@ -19,6 +19,7 @@ struct OpenPlan
     serial::LineSettings settings;
     bool echo = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
+    bool reconnect = true; // wait for the port to come back when it is lost
     bool highlight = true;
     std::vector<std::string> highlightSets{"default"};
     std::string profileId;   // empty without a profile

@@ -25,6 +25,7 @@ struct ProfileForm
     serial::FlowControl flow = serial::FlowControl::None;
     serial::EnterMode enter = serial::EnterMode::Cr;
     bool localEcho = false;
+    bool autoReconnect = true;
     std::string highlight; // comma-separated rule sets; empty = default
     std::string originalId; // id of the profile being edited; empty for a new one
 };

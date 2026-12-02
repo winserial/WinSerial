@@ -13,6 +13,8 @@ add_library(winserial_core STATIC
     app/PickerFlow.h
     app/ProfileCommands.cpp
     app/ProfileCommands.h
+    app/Reconnect.cpp
+    app/Reconnect.h
     app/RulesCommands.cpp
     app/RulesCommands.h
     app/RulesSource.cpp

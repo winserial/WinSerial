@@ -1,0 +1,25 @@
+#! args: --test-pipe ${PIPE}
+# Auto-reconnect (on by default): the device goes away and comes back 1.5 s later (a board that
+# reboots, a USB adapter plugged back in); WinSerial waits for it and goes on in the same session.
+expect fake device ready
+send reboot\r
+expect rebooting
+expect connection to pipe:
+expect waiting for pipe:
+expect reopened pipe:
+expect fake device ready
+send hello\r
+expect world
+send \x1di
+expect Auto-reconnect: on, reopened 1 time(s)
+
+# Ctrl+] r reopens the port at once.
+send \x1dr
+expect reopening pipe:
+expect reopened pipe:
+expect fake device ready
+send hello\r
+expect world
+send \x1dx
+expect closed pipe:
+exit 0

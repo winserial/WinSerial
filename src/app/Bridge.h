@@ -44,6 +44,8 @@ struct SessionOptions
     std::string settingsText; // "115200 8N1"
     bool echo = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
+    bool reconnect = true; // wait for the port to come back when it is lost (shown by Ctrl+] i)
+    int reconnects = 0;    // times the port was opened again in this session
     // How long to wait for more data before showing a held-back partial line (FlushDelay()).
     std::chrono::milliseconds flushDelay{10};
 };
@@ -61,8 +63,9 @@ class Bridge
 public:
     enum class End
     {
-        UserExit, // Ctrl+] x
-        Lost,     // read or write error (port unplugged, pipe closed); see Error()
+        UserExit,  // Ctrl+] x
+        Lost,      // read or write error (port unplugged, pipe closed); see Error()
+        Reconnect, // Ctrl+] r: close the port and open it again
     };
 
     // `highlighter` is always given (it may be switched off); `rules`, if set, is checked every
@@ -73,6 +76,8 @@ public:
     // Runs the event loop until the session ends.
     End Run(console::InputReader &input);
     const std::string &Error() const { return error_; }
+    // Ctrl+] e may have changed it; the next connection of the session keeps it.
+    bool Echo() const { return options_.echo; }
 
     static constexpr std::chrono::milliseconds kRulesCheckInterval{1000};
 
