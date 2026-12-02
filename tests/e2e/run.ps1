@@ -13,6 +13,7 @@
 #   #! before: --save e2e COM9 --echo       run WinSerial with these arguments first (must succeed);
 #                                           may be repeated
 #   #! wt-settings: tests\e2e\wt\x.json     copied as the test's Windows Terminal settings.json
+#   #! wt-state: tests\e2e\wt\x.json        copied as the test's Windows Terminal state.json
 # Windows Terminal files go to build\e2e\<name>-wt (WINSERIAL_WT_FRAGMENTS_DIR = ${WT}\Fragments,
 # WINSERIAL_WT_SETTINGS = ${WT}\settings.json), so tests never change the real Windows Terminal.
 # WinSerial uses its own settings folder per script (WINSERIAL_CONFIG_DIR = build\e2e\<name>-config,
@@ -74,6 +75,7 @@ foreach ($l in ($scriptText -split "`r?`n")) {
     elseif ($l -match '^#!\s*no-device') { $useDevice = $false }
     elseif ($l -match '^#!\s*config:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) (Join-Path $configDir "highlight.json") }
     elseif ($l -match '^#!\s*wt-settings:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) $env:WINSERIAL_WT_SETTINGS }
+    elseif ($l -match '^#!\s*wt-state:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) (Join-Path $wtDir "state.json") }
 }
 if ($Port) {
     $useDevice = $false

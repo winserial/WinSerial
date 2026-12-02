@@ -171,8 +171,14 @@ int RunWtInstall()
                        "\n  Remove the old \"WinSerial\" profile in Windows Terminal's settings by hand.\n");
         }
         else
-            Print("Removed the WinSerial 1.x profile from " + PathText(c.path) + "\n  (backup: " +
-                  PathText(c.backup) + ")\n");
+        {
+            if (c.removed > 0)
+                Print("Removed the WinSerial 1.x profile from " + PathText(c.path) + "\n");
+            if (c.restoredPicker)
+                Print("Restored the \"WinSerial\" entry in " + PathText(c.path) +
+                      "\n  (WinSerial 1.x's uninstaller had removed it, so Windows Terminal hid it)\n");
+            Print("  (backup: " + PathText(c.backup) + ")\n");
+        }
     }
     Print("Open a new Windows Terminal window to see them in the menu.\n"
           "They update automatically when you add, change or delete WinSerial profiles.\n");

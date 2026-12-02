@@ -3,6 +3,7 @@
 
 #include "config/JsonFile.h"
 #include "util/Utf8.h"
+#include "wt/Fragment.h"
 
 #include <windows.h>
 
@@ -314,6 +315,30 @@ std::wstring GetEnv(const wchar_t *name)
     return v;
 }
 
+// "profiles"."list", or the older "profiles" array; nullptr if there is none.
+const Node *ProfileList(const Node &root)
+{
+    if (root.kind != Node::Kind::Object)
+        return nullptr;
+    const Node *profiles = root.Member("profiles");
+    if (!profiles)
+        return nullptr;
+    const Node *list = profiles->kind == Node::Kind::Array ? profiles : profiles->Member("list");
+    return list && list->kind == Node::Kind::Array ? list : nullptr;
+}
+
+std::string JsonString(std::string_view s)
+{
+    std::string out = "\"";
+    for (char c : s)
+    {
+        if (c == '"' || c == '\\')
+            out += '\\';
+        out += c;
+    }
+    return out + "\"";
+}
+
 std::optional<std::string> ReadBytes(const std::filesystem::path &path)
 {
     std::ifstream in(path, std::ios::binary);
@@ -339,18 +364,8 @@ LegacyRemoval RemoveLegacyProfiles(std::string_view settingsJson)
     r.ok = true;
     r.text = std::string(settingsJson);
 
-    const Node *list = nullptr;
-    if (root->kind == Node::Kind::Object)
-    {
-        if (const Node *profiles = root->Member("profiles"))
-        {
-            if (profiles->kind == Node::Kind::Array)
-                list = profiles; // older form: "profiles": [ ... ]
-            else if (profiles->kind == Node::Kind::Object)
-                list = profiles->Member("list");
-        }
-    }
-    if (!list || list->kind != Node::Kind::Array)
+    const Node *list = ProfileList(*root);
+    if (!list)
         return r;
 
     // Byte ranges to cut, from the end so earlier offsets stay valid. An item is cut together with
@@ -393,6 +408,82 @@ LegacyRemoval RemoveLegacyProfiles(std::string_view settingsJson)
     return r;
 }
 
+LegacyRemoval AddFragmentStub(std::string_view settingsJson, std::string_view guid, std::string_view name)
+{
+    LegacyRemoval r;
+    Parser parser(settingsJson);
+    const auto root = parser.ParseDocument();
+    if (!root)
+    {
+        r.error = "not valid JSON (" + parser.Error() + ")";
+        return r;
+    }
+    r.ok = true;
+    r.text = std::string(settingsJson);
+    const Node *list = ProfileList(*root);
+    if (!list)
+        return r; // no profile list to add to: leave the file alone
+    const std::string wanted = Lower(std::string(guid));
+    for (const auto &item : list->items)
+    {
+        if (item.kind != Node::Kind::Object)
+            continue;
+        const Node *g = item.Member("guid");
+        if (g && g->kind == Node::Kind::String && Lower(g->string) == wanted)
+            return r; // already there (maybe hidden by the user: keep it as it is)
+    }
+
+    // The same object Windows Terminal writes for a fragment profile.
+    const std::string fields[] = {"\"guid\": " + JsonString(guid), "\"hidden\": false",
+                                  "\"name\": " + JsonString(name), "\"source\": \"WinSerial\""};
+    std::string stub;
+    if (list->items.empty())
+    {
+        stub = "{";
+        for (size_t i = 0; i < std::size(fields); ++i)
+            stub += (i ? ", " : " ") + fields[i];
+        r.text.insert(list->begin + 1, " " + stub + " } ");
+    }
+    else
+    {
+        // After the last item, with its indentation and the file's line ends.
+        const Node &last = list->items.back();
+        const std::string_view t = settingsJson;
+        const size_t lineStart = t.find_last_of('\n', last.begin) == std::string_view::npos
+                                     ? 0
+                                     : t.find_last_of('\n', last.begin) + 1;
+        std::string indent(t.substr(lineStart, last.begin - lineStart));
+        if (indent.find_first_not_of(" \t") != std::string::npos)
+            indent = "    ";
+        const std::string nl = t.find("\r\n") != std::string_view::npos ? "\r\n" : "\n";
+        stub = "," + nl + indent + "{";
+        for (size_t i = 0; i < std::size(fields); ++i)
+            stub += nl + indent + "    " + fields[i] + (i + 1 < std::size(fields) ? "," : "");
+        stub += nl + indent + "}";
+        r.text.insert(last.end, stub);
+    }
+    r.removed = 1; // one change
+    return r;
+}
+
+bool StateRemembersProfile(std::string_view stateJson, std::string_view guid)
+{
+    Parser parser(stateJson);
+    const auto root = parser.ParseDocument();
+    if (!root || root->kind != Node::Kind::Object)
+        return false;
+    const Node *generated = root->Member("generatedProfiles");
+    if (!generated || generated->kind != Node::Kind::Array)
+        return false;
+    const std::string wanted = Lower(std::string(guid));
+    for (const auto &g : generated->items)
+    {
+        if (g.kind == Node::Kind::String && Lower(g.string) == wanted)
+            return true;
+    }
+    return false;
+}
+
 std::vector<std::filesystem::path> SettingsPaths()
 {
     std::vector<std::filesystem::path> out;
@@ -422,6 +513,7 @@ std::vector<std::filesystem::path> SettingsPaths()
 std::vector<LegacyCleanup> RemoveLegacyProfilesFromSettings()
 {
     std::vector<LegacyCleanup> results;
+    const std::string picker = ProfileGuid("");
     for (const auto &path : SettingsPaths())
     {
         LegacyCleanup c;
@@ -444,7 +536,25 @@ std::vector<LegacyCleanup> RemoveLegacyProfilesFromSettings()
             results.push_back(c);
             continue;
         }
-        if (r.removed == 0)
+        std::string text = r.text;
+
+        // 1.x's uninstaller removes every "WinSerial" entry, also the stub Windows Terminal keeps
+        // for 2.x's picker. Terminal then takes the picker as deleted by the user (its GUID stays in
+        // state.json) and hides it for good: put the stub back.
+        bool restore = false;
+        if (const auto state = ReadBytes(path.parent_path() / L"state.json"))
+        {
+            if (StateRemembersProfile(*state, picker))
+            {
+                const LegacyRemoval added = AddFragmentStub(text, picker, "WinSerial");
+                if (added.ok && added.removed > 0)
+                {
+                    text = added.text;
+                    restore = true;
+                }
+            }
+        }
+        if (r.removed == 0 && !restore)
             continue;
         c.backup = path;
         c.backup += L".winserial-1x.bak";
@@ -452,10 +562,13 @@ std::vector<LegacyCleanup> RemoveLegacyProfilesFromSettings()
         if (!config::WriteTextFileAtomic(c.backup, *bytes, &error))
             c.error = "cannot write the backup " + util::WideToUtf8(c.backup.wstring()) + ": " + error +
                       "; the file was not changed";
-        else if (!config::WriteTextFileAtomic(path, r.text, &error))
+        else if (!config::WriteTextFileAtomic(path, text, &error))
             c.error = error;
         else
+        {
             c.removed = r.removed;
+            c.restoredPicker = restore;
+        }
         results.push_back(c);
     }
     return results;

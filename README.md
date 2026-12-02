@@ -22,7 +22,7 @@ A tool for connecting to a serial port for Windows, which can be integrated as a
 * **Command Line**: Open a port directly, e.g. `winserial COM5:115200`, and list the ports with their names and USB ids.
 * **High Performance & Stability**: Built with C++ and utilizes the `boost::asio` library for reliable, asynchronous serial port communication.
 * **Profiles and a Port Picker**: Save each device's port and settings as a profile; pick a profile, a plugged-in port (with its driver name and USB id) or a recent connection from a keyboard-driven list that updates when adapters are plugged in.
-* **Easy Installation**: Available as a portable application or a fully automated installer (`WinSerial-setup-x.x.x.exe`) that configures your system `PATH` and adds the WinSerial profile directly to your Windows Terminal settings.
+* **Easy Installation**: A portable zip, or an installer (`WinSerial-setup-x.x.x.exe`) for your account only (no administrator rights) that can add WinSerial to your `PATH` and your profiles to the Windows Terminal menu.
 
 ![WinSerial-Demo](assets/screenshots/WinSerial-Demo.gif)
 
@@ -34,9 +34,19 @@ Choose one of the following installation methods that best suits your needs:
 
 #### **Installer (Recommended)**
 
-1. Download and install the latest [Windows Terminal](https://github.com/microsoft/terminal/releases) or from Microsoft Store.
+1. Install [Windows Terminal](https://github.com/microsoft/terminal/releases) (already there on Windows 11) or get it from the Microsoft Store.
 2. Download and run the latest WinSerial installer (`WinSerial-setup-x.x.x.exe`) from the [Releases](https://github.com/winserial/WinSerial/releases) page.
-3. Open Windows Terminal and launch a new **WinSerial** tab, or simply run the `WinSerial` command in PowerShell or Command Prompt.
+   It installs for your account only, in `%LOCALAPPDATA%\Programs\WinSerial`, without administrator
+   rights. Options: add WinSerial to your `PATH`, add WinSerial and your profiles to the Windows
+   Terminal menu (`--wt-install`).
+3. Open Windows Terminal and choose **WinSerial** from the menu, or run `winserial` in PowerShell or Command Prompt.
+
+**Upgrading from WinSerial 1.x:** 1.x was installed for all users in `Program Files`. The installer
+finds it and offers to remove it first (Windows asks for administrator rights); if you say no, setup
+stops, so that two `WinSerial.exe` never end up on your `PATH`. Your 1.x settings become the first
+recent connection in the picker, and the old **WinSerial** entry in Windows Terminal's settings is
+replaced by the new menu entries. Uninstalling WinSerial 2 keeps your profiles and settings
+(`%APPDATA%\WinSerial`).
 
 #### **Portable**
 
@@ -86,7 +96,9 @@ entry that opens the picker, and a **WinSerial: &lt;name&gt;** entry for each pr
 follows your profiles when you save or delete them. Open a new Windows Terminal window to see
 them. Windows Terminal's `settings.json` is not changed, except once: the **WinSerial** entry
 that WinSerial 1.x added there is removed (only that entry; a backup is saved next to it as
-`settings.json.winserial-1x.bak`), so the menu does not show WinSerial twice.
+`settings.json.winserial-1x.bak`), so the menu does not show WinSerial twice. If 1.x's
+uninstaller also removed the line Windows Terminal keeps for the new **WinSerial** entry (Windows
+Terminal then hides that entry for good), `--wt-install` puts that line back.
 
 ### Profiles
 
@@ -281,7 +293,7 @@ tests/e2e/          end-to-end scripts: WinSerial against a fake device on a nam
 tools/conpty-run/   test driver: runs WinSerial in a pseudo console and checks its output
 cmake/              Version.h template
 installer/          Inno Setup script
-scripts/            packaging, release tagging, Windows Terminal profile scripts
+scripts/            packaging, release tagging
 docs/PLAN.md        plan, decisions, milestones
 ```
 
