@@ -17,6 +17,13 @@ Record the result (date, candidate, hardware, anything odd) in the milestone of 
 | H5 | Board at 921600 baud | A long log dump (e.g. `dmesg` a few times, or a 1 MB file with `cat`) shows no lost or mixed-up lines and no lag after it ends |
 | H6 | Two adapters | Picker lists both with driver names and USB ids; a profile whose port is not plugged in is dimmed; two WinSerial tabs on two ports at once |
 
+**H4 and Linux boards:** unplugging the adapter pulls the board's RX line low, which a Linux
+serial console reads as a BREAK. The next character typed within about 5 seconds is then taken as
+a Magic SysRq command: Enter only prints `sysrq: HELP : ...`, but `b` reboots, `c` crashes and `o`
+powers off the board. This is the kernel, not WinSerial (it never sends a BREAK). Wait a few
+seconds after plugging back in before typing, or turn SysRq off on lab boards
+(`sysctl kernel.sysrq=0`).
+
 ## Installer and Windows Terminal
 
 | | Check |
