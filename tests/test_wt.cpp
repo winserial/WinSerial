@@ -202,3 +202,66 @@ TEST_CASE("RemoveLegacyProfiles keeps a UTF-8 BOM and CRLF line ends", "[wt]")
     CHECK(r.removed == 1);
     CHECK(r.text == "\xEF\xBB\xBF{\r\n  \"profiles\": [\r\n    {\"name\": \"cmd\"}\r\n  ]\r\n}\r\n");
 }
+
+TEST_CASE("AddFragmentStub puts back the stub Windows Terminal writes, once", "[wt]")
+{
+    const std::string guid = wt::ProfileGuid("");
+    const auto r = wt::AddFragmentStub(kSettings, guid, "WinSerial");
+    REQUIRE(r.ok);
+    CHECK(r.removed == 1);
+    CHECK(Names(r.text) == json::array({"WinSerial", "WinSerial-dev", "WinSerial (stub)", "Windows PowerShell",
+                                        "WinSerial (stub)"}));
+    const auto j = json::parse(r.text, nullptr, true, true);
+    const auto &stub = j["profiles"]["list"].back();
+    CHECK(stub == json({{"guid", guid}, {"hidden", false}, {"name", "WinSerial"}, {"source", "WinSerial"}}));
+    CHECK(r.text.find("// the user's comment") != std::string::npos);
+    // Same indentation as the other items.
+    CHECK(r.text.find("\n            {\n                \"guid\": \"" + guid + "\",") != std::string::npos);
+
+    // Already there (any case): nothing changes, even if the user hid it.
+    const auto again = wt::AddFragmentStub(r.text, guid, "WinSerial");
+    REQUIRE(again.ok);
+    CHECK(again.removed == 0);
+    CHECK(again.text == r.text);
+    std::string upper = guid;
+    for (auto &c : upper)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    const std::string hidden = R"({"profiles": {"list": [{"guid": ")" + upper + R"(", "hidden": true}]}})";
+    CHECK(wt::AddFragmentStub(hidden, guid, "WinSerial").removed == 0);
+}
+
+TEST_CASE("AddFragmentStub: empty list, older array, CRLF, no list, invalid", "[wt]")
+{
+    const auto empty = wt::AddFragmentStub(R"({"profiles": {"list": []}})", "{g}", "WinSerial");
+    REQUIRE(empty.ok);
+    CHECK(empty.text ==
+          R"({"profiles": {"list": [ { "guid": "{g}", "hidden": false, "name": "WinSerial", "source": "WinSerial" } ]}})");
+
+    const auto older = wt::AddFragmentStub("{\r\n  \"profiles\": [\r\n    {\"name\": \"cmd\"}\r\n  ]\r\n}\r\n",
+                                           "{g}", "WinSerial");
+    REQUIRE(older.ok);
+    CHECK(older.text == "{\r\n  \"profiles\": [\r\n    {\"name\": \"cmd\"},\r\n    {\r\n        \"guid\": \"{g}\",\r\n"
+                        "        \"hidden\": false,\r\n        \"name\": \"WinSerial\",\r\n"
+                        "        \"source\": \"WinSerial\"\r\n    }\r\n  ]\r\n}\r\n");
+
+    const auto none = wt::AddFragmentStub(R"({"profiles": {}})", "{g}", "WinSerial");
+    REQUIRE(none.ok);
+    CHECK(none.removed == 0);
+
+    CHECK_FALSE(wt::AddFragmentStub(R"({"profiles": )", "{g}", "WinSerial").ok);
+}
+
+TEST_CASE("StateRemembersProfile reads generatedProfiles", "[wt]")
+{
+    const std::string state = R"({
+        // comment
+        "dismissedMessages": [],
+        "generatedProfiles": ["{AAAA}", "{dabe2aaf-879d-5b45-b45d-58a8d16bc319}"],
+    })";
+    CHECK(wt::StateRemembersProfile(state, "{DABE2AAF-879D-5B45-B45D-58A8D16BC319}"));
+    CHECK(wt::StateRemembersProfile(state, "{aaaa}"));
+    CHECK_FALSE(wt::StateRemembersProfile(state, "{bbbb}"));
+    CHECK_FALSE(wt::StateRemembersProfile(R"({"generatedProfiles": "{aaaa}"})", "{aaaa}"));
+    CHECK_FALSE(wt::StateRemembersProfile("", "{aaaa}"));
+    CHECK_FALSE(wt::StateRemembersProfile("[]", "{aaaa}"));
+}

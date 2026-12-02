@@ -96,7 +96,9 @@ entry that opens the picker, and a **WinSerial: &lt;name&gt;** entry for each pr
 follows your profiles when you save or delete them. Open a new Windows Terminal window to see
 them. Windows Terminal's `settings.json` is not changed, except once: the **WinSerial** entry
 that WinSerial 1.x added there is removed (only that entry; a backup is saved next to it as
-`settings.json.winserial-1x.bak`), so the menu does not show WinSerial twice.
+`settings.json.winserial-1x.bak`), so the menu does not show WinSerial twice. If 1.x's
+uninstaller also removed the line Windows Terminal keeps for the new **WinSerial** entry (Windows
+Terminal then hides that entry for good), `--wt-install` puts that line back.
 
 ### Profiles
 

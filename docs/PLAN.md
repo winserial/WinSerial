@@ -318,6 +318,14 @@ profile (picker) + `WinSerial: <name>` per profile, GUIDs = UUIDv5 of the id in 
   2. Remove the old `"name": "WinSerial"` profile from WT `settings.json` once (done by
      `--wt-install`, `wt/LegacyProfile`, M4 PR 1), otherwise WT shows two WinSerial entries. This is
      the only time we touch `settings.json`, and only to remove what 1.x added.
+  3. Found in the manual upgrade test: 1.x's uninstaller (`Remove-TerminalProfile.ps1`) removes
+     every entry named "WinSerial", also the stub WT keeps for 2.x's picker when 2.x's fragment was
+     installed before. WT still lists the picker's GUID in `state.json` ("generatedProfiles"), so it
+     takes the missing stub as "deleted by the user" and hides the picker for good; reinstalling
+     does not help. `--wt-install` therefore also puts that one stub back (`{"guid", "hidden":
+     false, "name": "WinSerial", "source": "WinSerial"}`, as WT writes it), only for the picker and
+     only when `state.json` remembers it and `settings.json` has no entry with its GUID. Same text
+     surgery and backup as step 2.
 - Uninstall keeps `%APPDATA%\WinSerial` and logs.
 - "Open WinSerial in Windows Terminal" at the end runs `wt -d "%USERPROFILE%" "<app>\WinSerial.exe"`
   (WinSSH lesson: `wt -p` fails while WT has not read the new fragment).
@@ -587,6 +595,9 @@ Two PRs, like WinSSH's M4.
       says no or it is still installed afterwards (waits up to 2 minutes for its uninstall key to go).
 - [x] `scripts/Add-TerminalProfile.ps1` and `Remove-TerminalProfile.ps1` removed (fixes B9).
 - [x] README: installation and upgrade from 1.x.
+- [x] `--wt-install` puts back the picker's stub that 1.x's uninstaller removed (7.2 step 3):
+      `AddFragmentStub`, `StateRemembersProfile`; unit tests and e2e `wt-restore-picker`
+      (`#! wt-state:` in `run.ps1`).
 - [ ] Manual: upgrade over 1.7.2 on a PC (UAC, 1.x removed, WT menu, PATH), uninstall, reinstall.
 - [ ] `v2.0.0-rc1` (`scripts/tag.ps1 -Version 2.0.0-rc1` after this PR is merged).
 

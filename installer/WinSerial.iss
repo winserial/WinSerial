@@ -8,7 +8,7 @@
 ; remove that silently, so it offers to run 1.x's uninstaller (Windows asks for administrator
 ; rights) and stops if the user says no: otherwise two WinSerial.exe would end up on the PATH.
 ; WinSerial.exe --wt-install then removes the profile 1.x added to Windows Terminal's settings.json,
-; if 1.x's uninstaller left it there.
+; if 1.x's uninstaller left it there, and puts back the picker's entry if 1.x's uninstaller removed it.
 
 #ifndef AppVersion
   #error AppVersion is required (/DAppVersion=X.Y.Z[-suffix])
