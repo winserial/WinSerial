@@ -54,12 +54,26 @@ renamed), one tab after the other.
   `--save` and `--delete` refuse to rewrite a file that has errors.
 - Fields WinSerial does not know are kept when it saves the file.
 
+### Windows Terminal tab color
+
+When the profiles are in the Windows Terminal menu (`winserial --wt-install`), a profile can give
+its tab a color:
+
+```jsonc
+{ "id": "pi4", "port": "COM3", "wtTab": { "color": "#2d7d46" } }
+```
+
+The color must be `#rrggbb`; other values are ignored. The menu is updated when a profile is
+saved with `--save` or in the picker; after editing `profiles.json` by hand, run
+`winserial --wt-install` again.
+
 ## history.json
 
 Every port that opens is moved to the top of the recent list with its settings, so the same
-settings can be used again: the picker's Recent section, and a port opened from the picker's
-Ports section uses the settings it had the last time it was opened. Entries opened
-through a profile are kept apart from the same port opened directly.
+settings can be used again: the picker's Recent section opens an entry as it was, and the
+connect dialog of a port in the picker's Ports section starts with the settings that port had the
+last time it was opened. Entries opened through a profile are kept apart from the same port
+opened directly.
 
 On the first start of WinSerial 2.x, the settings WinSerial 1.x kept in the Registry
 (`HKCU\SOFTWARE\WinSerial`) become the first recent entry. The Registry key is not changed or

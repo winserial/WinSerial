@@ -361,7 +361,7 @@ delay, paste throttle timing.
   (PowerShell) on the other end that echoes, prints colored log lines, and closes/reopens the pipe
   to test reconnect. Scripts: basic session, highlight, custom rules + reload, local echo, log,
   timestamps, on-connect, reconnect, picker, quick open.
-- Hardware (manual, per release): a USB-UART with TX–RX loopback, an MCU board debug UART, a Linux board console
+- Hardware (manual, per release, `docs/release-checklist.md`): a USB-UART with TX–RX loopback, an MCU board debug UART, a Linux board console
   (colors kept, `less`/`vi` not broken), unplug/replug for reconnect, 921600 baud long log dump.
 
 ---
@@ -601,18 +601,30 @@ Two PRs, like WinSSH's M4.
 - [x] Manual: upgrade over 1.7.2 on a PC (UAC, 1.x removed, WT menu, PATH), uninstall, reinstall.
       Declining the 1.x removal stops setup; accepting it removes 1.x and installs 2.x. Found and
       fixed the hidden picker entry (7.2 step 3).
-- [ ] `v2.0.0-rc1` (`scripts/tag.ps1 -Version 2.0.0-rc1` after this PR is merged).
+- [x] `v2.0.0-rc1` (`scripts/tag.ps1 -Version 2.0.0-rc1` after `develop` was merged into `main`,
+      PR #20). Released 2026-12-02; installed from GitHub, uninstall, reinstall and PATH checked.
 
-### M5 — Lab extras
+### M6 — 2.0.0
+
+**Decided (2026-12-02): M6 before M5.** rc1 already has every breaking change (`Ctrl+]`, settings
+in files, per-user install) and passed the upgrade test; M5 only adds features (`feat:`, a minor
+version), so it ships as **2.1.0** instead of holding 2.0.0 back.
+
+- [x] Docs review against the code: README (default colors, exit code 1, tab color), profiles
+      (`wtTab.color`, connect dialog filled from the recent list), highlight rules (dialog field).
+- [x] Hardware and installer checklist: `docs/release-checklist.md` (from 8.2), run for every
+      final release.
+- [ ] Demo GIF (`assets/screenshots/WinSerial-Demo.gif`, still 1.x): picker → profile → boot log
+      with highlighting → `Ctrl+]` `h` → Windows Terminal menu.
+- [ ] Run `docs/release-checklist.md` on `v2.0.0-rc1` (or a later candidate) and record it here.
+- [ ] `v2.0.0`.
+
+### M5 — Lab extras (2.1.0)
 
 - [ ] Auto-reconnect (port reappears; same COM or USB match D8), `Ctrl+] r`.
 - [ ] Session log, timestamps (`Ctrl+] l`, `Ctrl+] t`), on-connect commands.
 - [ ] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session.
 - **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.
-
-### M6 — 2.0.0
-
-- [ ] Docs review against the code, demo GIF, hardware checklist (8.2), `v2.0.0`.
 
 ### Backlog
 

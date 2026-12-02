@@ -17,7 +17,8 @@ A tool for connecting to a serial port for Windows, which can be integrated as a
 * **Auto Keyword Highlighting**: Automatically detects and colorizes crucial information in the serial data stream to significantly improve readability:
   * **Red**: Errors and warnings (e.g., `error`, `failed`, `shutdown`).
   * **Green**: Success and operational statuses (e.g., `enabled`, `connected`, `ok`).
-  * **Yellow/Cyan/Magenta**: Network identifiers (IPs, MAC addresses) and system configuration terms.
+  * **Yellow/Cyan**: Network identifiers (IPs, MAC addresses) and network configuration terms.
+  * Your own rule sets (keywords or regular expressions) in `highlight.json`, reloaded while a session is open.
 * **On-the-Fly Hotkeys**: Quickly manage your active session using convenient shortcuts (press `Ctrl + ]`, then `e` for local echo, `i` for port info, or `h` for the help menu).
 * **Command Line**: Open a port directly, e.g. `winserial COM5:115200`, and list the ports with their names and USB ids.
 * **High Performance & Stability**: Built with C++ and utilizes the `boost::asio` library for reliable, asynchronous serial port communication.
@@ -80,8 +81,9 @@ COM3    USB Serial Port   USB 0403:6015 serial FT12AB34
 COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
 ```
 
-Exit codes: `0` after `Ctrl+]` `x`, `2` for a wrong command line or an unknown profile, `255`
-when the port cannot be opened or is lost (e.g. the USB adapter was unplugged).
+Exit codes: `0` after `Ctrl+]` `x` (or Esc / Cancel in the picker and the dialog), `1` for other
+errors (e.g. a file that cannot be saved), `2` for a wrong command line or an unknown profile,
+`255` when the port cannot be opened or is lost (e.g. the USB adapter was unplugged).
 
 ### Windows Terminal
 
@@ -93,8 +95,8 @@ winserial --wt-uninstall    # remove them
 `--wt-install` writes a [JSON fragment](https://learn.microsoft.com/windows/terminal/json-fragment-extensions)
 (`%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\WinSerial\winserial.json`): a **WinSerial**
 entry that opens the picker, and a **WinSerial: &lt;name&gt;** entry for each profile, which
-follows your profiles when you save or delete them. Open a new Windows Terminal window to see
-them. Windows Terminal's `settings.json` is not changed, except once: the **WinSerial** entry
+follows your profiles when you save or delete them (a profile can set its tab color, see
+[docs/profiles.md](docs/profiles.md)). Open a new Windows Terminal window to see them. Windows Terminal's `settings.json` is not changed, except once: the **WinSerial** entry
 that WinSerial 1.x added there is removed (only that entry; a backup is saved next to it as
 `settings.json.winserial-1x.bak`), so the menu does not show WinSerial twice. If 1.x's
 uninstaller also removed the line Windows Terminal keeps for the new **WinSerial** entry (Windows
@@ -211,7 +213,7 @@ winserial --highlight default,kernel COM5       # 'kernel' (boot messages) is in
 
 ## 👨‍💻 Development
 
-WinSerial 2.0 is in progress: see [docs/PLAN.md](docs/PLAN.md) for the plan, decisions and milestones.
+See [docs/PLAN.md](docs/PLAN.md) for the 2.x plan, decisions and milestones.
 
 ### Prerequisites
 
@@ -236,7 +238,9 @@ The build uses the `x64-windows-static` vcpkg triplet and the static MSVC runtim
 ### Release
 
 Merge `develop` into `main`, then tag `main`; the release workflow builds, tests and publishes
-the installer, the portable zip and `SHA256SUMS.txt`. The version comes from the tag.
+the installer, the portable zip and `SHA256SUMS.txt`. The version comes from the tag. Before a
+final release, run the manual checks in [docs/release-checklist.md](docs/release-checklist.md)
+on the release candidate.
 
 `scripts\tag.ps1` picks the next tag from the [Conventional Commits](https://www.conventionalcommits.org)
 since the last release (`feat:` → minor, otherwise patch; `!` / `BREAKING CHANGE` → major) and checks
