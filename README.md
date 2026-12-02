@@ -20,6 +20,9 @@ A tool for connecting to a serial port for Windows, which can be integrated as a
   * **Yellow/Cyan**: Network identifiers (IPs, MAC addresses) and network configuration terms.
   * Your own rule sets (keywords or regular expressions) in `highlight.json`, reloaded while a session is open.
 * **On-the-Fly Hotkeys**: Quickly manage your active session using convenient shortcuts (press `Ctrl + ]`, then `e` for local echo, `i` for port info, or `h` for the help menu).
+* **Session Logs and Timestamps**: Log what the device sends to a plain text file, with the time on each line, and show the time at the start of each line on screen (`Ctrl + ]` then `l` or `t`).
+* **On-Connect Commands**: Type a few commands to the device once the port is open (e.g. `dmesg -n 8`), from a profile or `--on-connect`.
+* **Line Control**: Send a break, toggle DTR and RTS, slow down pastes for devices with a small receive buffer, and change the baud rate or frame without closing the port (`Ctrl + ]` then `b`, `d`, `s` or `p`).
 * **Command Line**: Open a port directly, e.g. `winserial COM5:115200`, and list the ports with their names and USB ids.
 * **High Performance & Stability**: Built with C++ and utilizes the `boost::asio` library for reliable, asynchronous serial port communication.
 * **Profiles and a Port Picker**: Save each device's port and settings as a profile; pick a profile, a plugged-in port (with its driver name and USB id) or a recent connection from a keyboard-driven list that updates when adapters are plugged in.
@@ -68,8 +71,20 @@ winserial [options] <profile>           Open a saved profile; options override i
   --flow <mode>           Flow control: none (default), xonxoff, rtscts
   --echo                  Local echo: edit a line locally, send it with Enter; --no-echo
   --enter <cr|lf|crlf>    What the Enter key sends (default cr)
+  --no-reconnect          Exit when the port is lost, instead of waiting for it to come back
+                          and reopening it (the default); --reconnect
+  --dtr <on|off>          DTR when the port opens (default on; Ctrl+] d toggles it)
+  --rts <on|off>          RTS when the port opens (default on; Ctrl+] s toggles it)
+  --paste-delay <ms>      Pause after each character sent, for devices that lose bytes
+                          when you paste (0-1000, default 0)
   --highlight <sets>      Highlight rule sets, comma separated (default: default)
   --no-highlight          Turn off keyword highlighting (Ctrl+] f turns it on)
+  --log                   Log the session to %LOCALAPPDATA%\WinSerial\logs (--no-log: off;
+                          Ctrl+] l turns it on and off)
+  --log-no-timestamps     Leave out the time on each log file line (on by default)
+  --timestamps            Show the time at the start of each line on screen (Ctrl+] t)
+  --on-connect <command>  Type a command to the device once the port is open; repeat for
+                          more (--no-on-connect: skip the profile's)
   --list-ports            List the COM ports with their names and USB ids
   -V, --version           Show version
   -h, --help              Show this help
@@ -83,7 +98,28 @@ COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
 
 Exit codes: `0` after `Ctrl+]` `x` (or Esc / Cancel in the picker and the dialog), `1` for other
 errors (e.g. a file that cannot be saved), `2` for a wrong command line or an unknown profile,
-`255` when the port cannot be opened or is lost (e.g. the USB adapter was unplugged).
+`255` when the port cannot be opened, or is lost and does not come back (see below).
+
+### When the port goes away
+
+When the device goes away (USB adapter unplugged, a board with a USB serial port that reboots),
+WinSerial waits for it to come back and opens it again with the same settings, in the same tab:
+
+```text
+[winserial] connection to COM3 lost: the device was unplugged or the port was closed
+[winserial] waiting for COM3 (4 s) - Enter: try now, Esc: stop - COM3 does not exist
+[winserial] reopened COM3 after 6 s (115200 8N1)
+```
+
+The port is tried every second; the waiting line is replaced by the reopened one, which says how
+long the port was gone. A USB adapter with a serial number (e.g. FTDI) that comes back
+under another COM number is found there (`COM3 is back as COM7`). **Esc** stops waiting (exit
+code `255`). `--no-reconnect` (or **Auto-reconnect** off in a profile) exits at once instead.
+`Ctrl+]` `r` closes the port and opens it again at any time, e.g. after a driver hiccup.
+
+> **Linux boards:** unplugging the adapter looks like a BREAK to the board's serial console, so
+> the first key typed after it may be taken as a Magic SysRq command (`b` reboots the board).
+> Wait a few seconds before typing, or turn SysRq off (`sysctl kernel.sysrq=0`).
 
 ### Windows Terminal
 
@@ -154,6 +190,7 @@ The connect dialog and the profile dialog have the same fields:
 | Save as profile: Name, Profile ID | The name follows the port (`COM3`) and the ID follows the name (`port-com3`) until you change them: `winserial <ID>` opens the profile. An ID cannot look like a port name (`com3`), so `winserial com3` always means the port |
 | Baud rate, Data bits, Parity, Stop bits, Flow control | Checked in the dialog (e.g. 1.5 stop bits need 5 data bits) |
 | Enter sends, Local echo | What Enter sends (CR, LF, CR LF); line mode for devices that do not echo |
+| Auto-reconnect | Wait for the port to come back when it is lost (on by default) |
 | Highlight sets | Rule sets from `highlight.json`, e.g. `default,kernel` |
 
 - **Connect dialog** (Enter on a port, `--dialog`): **Save as profile** is off, so Name and Profile
@@ -166,6 +203,46 @@ The connect dialog and the profile dialog have the same fields:
 `winserial --dialog` starts with the connect dialog, filled with the last connection, as
 WinSerial 1.x started with its settings dialog; Cancel there quits.
 
+### Break, DTR/RTS and port settings in a session
+
+- `Ctrl+]` `b` sends a break (TX held low for 250 ms), e.g. for Magic SysRq on a Linux console
+  (`Ctrl+]` `b` then `h` shows the SysRq help) or a bootloader that waits for one.
+- `Ctrl+]` `d` / `Ctrl+]` `s` toggle DTR / RTS. Many boards with a USB serial bridge (ESP32,
+  Arduino) reset or enter their bootloader on these lines; `--dtr off` / `--rts off` (or
+  `"dtr": false` in a profile) opens the port with them off. With RTS/CTS flow control the driver
+  drives RTS.
+- `--paste-delay 5` (or `"pasteDelayMs": 5`) waits 5 ms after each character sent, for devices
+  that lose characters when you paste a long command.
+- `Ctrl+]` `p` opens a dialog with the baud rate, frame, flow control, Enter, DTR/RTS and paste
+  delay of the open port; **Apply** changes them without closing it (the port keeps being read
+  while the dialog is open). The changes last for the session, also after a reconnect; the profile
+  is not changed.
+
+### Session log, timestamps and on-connect commands
+
+`--log` (or **Log the session to a file** in a profile, or `Ctrl+]` `l` at any time) writes what
+the device sends, including the echo of what you type, to
+`%LOCALAPPDATA%\WinSerial\logs\<profile or port>-YYYYMMDD-HHMMSS.log`. The log is plain text:
+colors and other escape sequences are left out, full-screen apps (`vi`, `less`) are only noted,
+and each line starts with the time it arrived (`--log-no-timestamps` leaves it out). Each
+`Ctrl+]` `l` that turns the log on starts a new file. A lost and reopened port is noted in the
+same file:
+
+```text
+# WinSerial session log: Pi4 console (COM3) 115200 8N1, started 2026-12-02 15:40:10
+[15:40:10.840] U-Boot 2024.01
+[15:40:11.390] --- connection to COM3 lost: the device was unplugged or the port was closed ---
+[15:40:13.410] --- reopened COM3 after 2 s ---
+```
+
+`--timestamps` (or `Ctrl+]` `t`) shows `[HH:MM:SS.mmm]` in gray at the start of each line on
+screen, never inside a full-screen app.
+
+`--on-connect "dmesg -n 8"` (repeat it for more commands, or list them in a profile) types each
+command and Enter to the device once the port is open and the device has been quiet for half a
+second (at most 3 seconds after opening). It runs on the first open only, not after a reconnect:
+the device's console is usually still where it was, e.g. in a running command.
+
 ### Hotkeys
 
 Press `Ctrl+]`, then one of these keys, with or without `Ctrl` (`Ctrl+]` `i` and `Ctrl+]` `Ctrl+I`
@@ -176,7 +253,13 @@ both show the info):
 | `h` or `?` | Help |
 | `f` | Toggle keyword highlighting |
 | `e` | Toggle local echo (line mode: edit a line locally, send it with Enter) |
-| `i` | Port and session info (port name, settings, bytes received and sent) |
+| `l` | Session log to a file on/off (each time on: a new file) |
+| `t` | Timestamps on screen on/off |
+| `b` | Send a break (250 ms) |
+| `d` / `s` | Toggle DTR / RTS |
+| `p` | Port settings (baud rate, frame, flow control, Enter, DTR/RTS, paste delay) without closing the port |
+| `i` | Port and session info (port name, settings, control lines, auto-reconnect, log file, bytes received and sent) |
+| `r` | Close the port and open it again (while waiting for a lost port: try now) |
 | `x` | Close the port and exit |
 | `Ctrl+]` | Send `Ctrl+]` to the device |
 
@@ -268,8 +351,8 @@ cmake --build --preset release
 
 `ctest` also runs the scripts in `tests\e2e`: each starts a fake device (`fake-device.ps1`) on a
 named pipe and drives WinSerial (`--test-pipe`) in a pseudo console, so no serial port is needed.
-Each script gets its own settings folder and Windows Terminal folders under `build\e2e`, so your
-own profiles and Windows Terminal are never touched. Scripts in `tests\e2e\device` need a real
+Each script gets its own settings, log and Windows Terminal folders under `build\e2e`, so your
+own profiles, logs and Windows Terminal are never touched. Scripts in `tests\e2e\device` need a real
 Linux serial console:
 
 ```powershell
@@ -282,13 +365,14 @@ Linux serial console:
 ```text
 src/
   main.cpp          entry point
-  app/              session (port <-> console bridge, Ctrl+] commands), picker flow, open plan, commands
+  app/              session (port <-> console bridge, Ctrl+] commands, reconnect), picker flow, open plan, commands
   cli/              command-line parsing
   config/           profiles.json, history.json, highlight.json, import of the 1.x Registry settings
   console/          console modes, raw input thread, UTF-8 safe output
   highlight/        VT scanner, PCRE2 rule engine, highlighter
+  log/              session log files (plain text lines) and on-screen timestamps
   serial/           port or test pipe, line settings, port list, local echo (line mode)
-  picker/           picker (TUI) and the Win32 profile dialog
+  picker/           picker (TUI), the Win32 profile and port settings dialogs
   util/             UTF-8 helpers, folders
   wt/               Windows Terminal fragment, removal of the 1.x settings.json entry
   resources/        icon, profile dialog, version info, application manifest

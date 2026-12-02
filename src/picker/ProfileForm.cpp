@@ -44,6 +44,42 @@ std::string JoinSets(const std::vector<std::string> &sets)
     return s;
 }
 
+// Baud rate and frame as typed in a dialog.
+std::optional<FormError> CheckLine(const std::string &baudText, int dataBits, serial::Parity parity,
+                                   serial::StopBits stopBits)
+{
+    const auto baud = serial::ParseBaud(Trim(baudText));
+    if (!baud)
+        return FormError{kFieldBaud, "Baud rate: a number from 1 to 12000000, e.g. 115200."};
+    serial::LineSettings s;
+    s.baud = *baud;
+    s.dataBits = dataBits;
+    s.parity = parity;
+    s.stopBits = stopBits;
+    if (auto problem = serial::CheckSettings(s))
+    {
+        std::string message = *problem;
+        message[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(message[0])));
+        const int field = dataBits < 5 || dataBits > 8 ? kFieldDataBits : kFieldStopBits;
+        return FormError{field, message + "."};
+    }
+    return std::nullopt;
+}
+
+// "0".."1000"; empty is 0.
+std::optional<unsigned> ParsePasteDelay(const std::string &text)
+{
+    const std::string t = Trim(text);
+    if (t.empty())
+        return 0u;
+    if (t.size() > 4 || t.find_first_not_of("0123456789") != std::string::npos)
+        return std::nullopt;
+    const unsigned ms = static_cast<unsigned>(std::stoul(t));
+    if (ms > serial::kMaxPasteDelayMs)
+        return std::nullopt;
+    return ms;
+}
+
 ProfileForm FromSettings(const serial::LineSettings &s)
 {
     ProfileForm f;
@@ -57,6 +93,25 @@ ProfileForm FromSettings(const serial::LineSettings &s)
 
 } // namespace
 
+std::vector<std::string> SplitCommands(const std::string &text)
+{
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    while (start <= text.size())
+    {
+        std::size_t end = text.find('\n', start);
+        if (end == std::string::npos)
+            end = text.size();
+        std::string line = text.substr(start, end - start);
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (!Trim(line).empty())
+            out.push_back(line); // as typed: leading spaces may matter to the device
+        start = end + 1;
+    }
+    return out;
+}
+
 ProfileForm FormFromProfile(const config::Profile &p)
 {
     ProfileForm f = FromSettings(p.settings);
@@ -65,6 +120,12 @@ ProfileForm FormFromProfile(const config::Profile &p)
     f.port = p.port;
     f.enter = p.enter;
     f.localEcho = p.localEcho;
+    f.autoReconnect = p.autoReconnect;
+    f.screenTimestamps = p.screenTimestamps;
+    f.logEnabled = p.logEnabled;
+    f.logTimestamps = p.logTimestamps;
+    for (const auto &c : p.onConnect)
+        f.onConnect += (f.onConnect.empty() ? "" : "\r\n") + c;
     f.highlight = JoinSets(p.highlight);
     f.originalId = p.id;
     return f;
@@ -114,21 +175,8 @@ std::optional<FormError> ValidateForm(const ProfileForm &f, const std::vector<co
     }
     if (PortFromText(f.port).empty())
         return FormError{kFieldPort, "Port: choose a port or type one, e.g. COM5."};
-    const auto baud = serial::ParseBaud(Trim(f.baud));
-    if (!baud)
-        return FormError{kFieldBaud, "Baud rate: a number from 1 to 12000000, e.g. 115200."};
-    serial::LineSettings s;
-    s.baud = *baud;
-    s.dataBits = f.dataBits;
-    s.parity = f.parity;
-    s.stopBits = f.stopBits;
-    if (auto problem = serial::CheckSettings(s))
-    {
-        std::string message = *problem;
-        message[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(message[0])));
-        const int field = f.dataBits < 5 || f.dataBits > 8 ? kFieldDataBits : kFieldStopBits;
-        return FormError{field, message + "."};
-    }
+    if (auto err = CheckLine(f.baud, f.dataBits, f.parity, f.stopBits))
+        return err;
     for (const auto &set : SplitSets(f.highlight))
     {
         for (char c : set)
@@ -153,9 +201,54 @@ config::Profile ProfileFromForm(const ProfileForm &f, const config::Profile *ori
     p.settings.flow = f.flow;
     p.enter = f.enter;
     p.localEcho = f.localEcho;
+    p.autoReconnect = f.autoReconnect;
+    p.screenTimestamps = f.screenTimestamps;
+    p.logEnabled = f.logEnabled;
+    p.logTimestamps = f.logTimestamps;
+    p.onConnect = SplitCommands(f.onConnect);
     p.highlight = SplitSets(f.highlight);
     if (p.highlight == std::vector<std::string>{"default"})
         p.highlight.clear(); // the default anyway
+    return p;
+}
+
+PortSettingsForm FormFromPortSettings(const PortSettings &c)
+{
+    PortSettingsForm f;
+    f.baud = std::to_string(c.settings.baud);
+    f.dataBits = c.settings.dataBits;
+    f.parity = c.settings.parity;
+    f.stopBits = c.settings.stopBits;
+    f.flow = c.settings.flow;
+    f.enter = c.enter;
+    f.dtr = c.lines.dtr;
+    f.rts = c.lines.rts;
+    f.pasteDelay = std::to_string(c.pasteDelayMs);
+    return f;
+}
+
+std::optional<FormError> ValidatePortSettings(const PortSettingsForm &f)
+{
+    if (auto err = CheckLine(f.baud, f.dataBits, f.parity, f.stopBits))
+        return err;
+    if (!ParsePasteDelay(f.pasteDelay))
+        return FormError{kFieldPasteDelay,
+                         "Paste delay: 0 to " + std::to_string(serial::kMaxPasteDelayMs) + " ms after each character."};
+    return std::nullopt;
+}
+
+PortSettings PortSettingsFromForm(const PortSettingsForm &f)
+{
+    PortSettings p;
+    p.settings.baud = serial::ParseBaud(Trim(f.baud)).value_or(p.settings.baud);
+    p.settings.dataBits = f.dataBits;
+    p.settings.parity = f.parity;
+    p.settings.stopBits = f.stopBits;
+    p.settings.flow = f.flow;
+    p.enter = f.enter;
+    p.lines.dtr = f.dtr;
+    p.lines.rts = f.rts;
+    p.pasteDelayMs = ParsePasteDelay(f.pasteDelay).value_or(0);
     return p;
 }
 

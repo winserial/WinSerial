@@ -6,14 +6,19 @@
 #include "app/RulesSource.h"
 #include "console/OutputWriter.h"
 #include "highlight/Highlighter.h"
+#include "picker/PortSettingsDialog.h"
 #include "serial/Link.h"
+#include "util/Utf8.h"
 
 #include <boost/asio/error.hpp>
 #include <boost/asio/post.hpp>
 
 #include <algorithm>
 #include <cctype>
+#include <atomic>
 #include <cmath>
+#include <mutex>
+#include <thread>
 
 namespace winserial::app
 {
@@ -30,8 +35,50 @@ std::chrono::milliseconds FlushDelay(const std::optional<serial::LineSettings> &
 Bridge::Bridge(asio::io_context &io, serial::Link &link, console::OutputWriter &output,
                highlight::Highlighter &highlighter, RulesSource *rules, SessionOptions options)
     : io_(io), link_(link), output_(output), highlighter_(highlighter), rules_(rules), options_(std::move(options)),
-      lineMode_(options_.enter), flushTimer_(io), rulesTimer_(io)
+      lineMode_(options_.enter), flushTimer_(io), rulesTimer_(io), onConnectTimer_(io), breakTimer_(io),
+      pasteTimer_(io)
 {
+}
+
+struct Bridge::DialogLink
+{
+    std::mutex m;
+    Bridge *bridge = nullptr; // null once the bridge is gone (set and read under m)
+};
+
+namespace
+{
+std::atomic<bool> g_portDialogOpen{false}; // one dialog at a time, across reconnects
+
+// "CR", "LF", "CRLF" (Ctrl+] i and the port settings line)
+std::string EnterText(serial::EnterMode mode)
+{
+    std::string text = serial::ToString(mode);
+    for (auto &c : text)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return text;
+}
+} // namespace
+
+Bridge::~Bridge()
+{
+    if (dialogLink_)
+    {
+        std::lock_guard<std::mutex> lock(dialogLink_->m);
+        dialogLink_->bridge = nullptr;
+    }
+}
+
+void Bridge::ArmOnConnect(std::chrono::steady_clock::time_point when)
+{
+    onConnectTimer_.expires_at(when); // cancels a previous wait
+    onConnectTimer_.async_wait([this](const boost::system::error_code &ec) {
+        if (ec || done_ || onConnect_.empty())
+            return;
+        std::string input;
+        input.swap(onConnect_);
+        SendToDevice(std::move(input)); // as typed, not through line mode
+    });
 }
 
 Bridge::End Bridge::Run(console::InputReader &input)
@@ -46,6 +93,12 @@ Bridge::End Bridge::Run(console::InputReader &input)
     });
     ReadDevice();
     ScheduleRulesCheck();
+    if (!onConnect_.empty())
+    {
+        const auto now = std::chrono::steady_clock::now();
+        onConnectDeadline_ = now + kOnConnectMaxWait;
+        ArmOnConnect(now + kOnConnectQuiet);
+    }
     io_.run();
     input.Stop();
     FlushPending();
@@ -68,7 +121,12 @@ void Bridge::OnDevice(const boost::system::error_code &ec, std::size_t n)
         return;
     }
     received_ += n;
-    WriteScreen(highlighter_.Process(std::string_view(readBuffer_.data(), n)));
+    const std::string_view bytes(readBuffer_.data(), n);
+    if (log_)
+        log_->Write(bytes); // the device's own bytes, before our colors
+    if (!onConnect_.empty())
+        ArmOnConnect((std::min)(std::chrono::steady_clock::now() + kOnConnectQuiet, onConnectDeadline_));
+    WriteScreen(stamper_->Process(highlighter_.Process(bytes)));
 
     // Show a held-back partial line (e.g. a prompt) when no more data comes soon. Starting a new
     // wait cancels the previous one.
@@ -82,7 +140,7 @@ void Bridge::OnDevice(const boost::system::error_code &ec, std::size_t n)
 
 void Bridge::FlushPending()
 {
-    WriteScreen(highlighter_.Flush());
+    WriteScreen(stamper_->Process(highlighter_.Flush()));
     output_.Flush();
 }
 
@@ -156,8 +214,30 @@ void Bridge::Execute(Command command)
         lineMode_.Clear();
         WriteLocal(std::string("[winserial] local echo ") + (options_.echo ? "on (line mode)" : "off") + "\r\n");
         break;
+    case Command::ToggleLog:
+        ToggleLog();
+        break;
+    case Command::ToggleTimestamps:
+        stamper_->SetEnabled(!stamper_->Enabled());
+        WriteLocal(std::string("[winserial] timestamps on screen ") + (stamper_->Enabled() ? "on" : "off") + "\r\n");
+        break;
+    case Command::Break:
+        SendBreak();
+        break;
+    case Command::ToggleDtr:
+        ToggleDtr();
+        break;
+    case Command::ToggleRts:
+        ToggleRts();
+        break;
+    case Command::PortSettings:
+        OpenPortSettings();
+        break;
     case Command::Info:
         WriteLocal(InfoText());
+        break;
+    case Command::Reconnect:
+        Finish(End::Reconnect, {});
         break;
     case Command::Exit:
         Finish(End::UserExit, {});
@@ -170,18 +250,25 @@ void Bridge::Execute(Command command)
 
 std::string Bridge::InfoText() const
 {
-    std::string enter = serial::ToString(options_.enter);
-    for (auto &c : enter)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    const std::string enter = EnterText(options_.enter);
     return std::string("WinSerial ") + APP_VERSION_FULL + "\r\n" +
            (options_.profileText.empty() ? std::string() : "Profile: " + options_.profileText + "\r\n") +
            "Port: " + options_.portText + "\r\n" +
            "Settings: " + options_.settingsText + "\r\n" +
+           "Control lines: " + serial::Describe(options_.lines, options_.settings.flow) + "\r\n" +
+           "Paste delay: " + (options_.pasteDelayMs ? std::to_string(options_.pasteDelayMs) + " ms" : std::string("off")) +
+           "\r\n" +
            "Enter sends: " + enter + "\r\n" +
            "Local echo: " + (options_.echo ? "on" : "off") + "\r\n" +
+           "Auto-reconnect: " + (options_.reconnect ? "on" : "off (Ctrl+] r reopens the port)") +
+           (options_.reconnects > 0 ? ", reopened " + std::to_string(options_.reconnects) + " time(s)"
+                                    : std::string()) +
+           "\r\n" +
            "Highlighting: " + (highlighter_.Enabled() ? "on" : "off") +
            (highlighter_.Enabled() && highlighter_.InAltScreen() ? " (paused: full-screen app)" : "") +
            (rules_ ? " (sets: " + SetsText() + ")" : std::string()) + "\r\n" +
+           "Log: " + (log_ && log_->IsOn() ? util::WideToUtf8(log_->Path().wstring()) : std::string("off")) + "\r\n" +
+           "Timestamps on screen: " + (stamper_->Enabled() ? "on" : "off") + "\r\n" +
            "Received: " + std::to_string(received_) + " bytes, sent: " + std::to_string(sent_) + " bytes\r\n";
 }
 
@@ -195,23 +282,168 @@ void Bridge::SendToDevice(std::string bytes)
 
 void Bridge::StartWrite()
 {
-    if (writing_ || pendingOut_.empty() || done_)
+    if (writing_ || pendingOut_.empty() || done_ || breaking_)
         return;
     writing_ = true;
-    writeBuffer_ = std::move(pendingOut_);
-    pendingOut_.clear();
-    link_.AsyncWrite(asio::buffer(writeBuffer_), [this](const boost::system::error_code &ec, std::size_t n) {
-        writing_ = false;
+    const bool paced = options_.pasteDelayMs > 0;
+    if (paced)
+    {
+        // One byte, then a pause: for devices with a small receive buffer.
+        writeBuffer_ = pendingOut_.substr(0, 1);
+        pendingOut_.erase(0, 1);
+    }
+    else
+    {
+        writeBuffer_ = std::move(pendingOut_);
+        pendingOut_.clear();
+    }
+    link_.AsyncWrite(asio::buffer(writeBuffer_), [this, paced](const boost::system::error_code &ec, std::size_t n) {
         if (done_)
             return;
         if (ec)
         {
+            writing_ = false;
             Finish(End::Lost, "connection to " + link_.Name() + " lost: " + serial::DescribeLostError(ec));
             return;
         }
         sent_ += n;
-        StartWrite();
+        if (!paced)
+        {
+            writing_ = false;
+            StartWrite();
+            return;
+        }
+        pasteTimer_.expires_after(std::chrono::milliseconds(options_.pasteDelayMs));
+        pasteTimer_.async_wait([this](const boost::system::error_code &error) {
+            writing_ = false;
+            if (!error && !done_)
+                StartWrite();
+        });
     });
+}
+
+void Bridge::SendBreak()
+{
+    if (breaking_)
+        return;
+    std::string error;
+    if (!link_.SetBreak(true, &error))
+    {
+        WriteLocal("[winserial] " + error + "\r\n");
+        return;
+    }
+    breaking_ = true;
+    WriteLocal("[winserial] break sent (" + std::to_string(kBreakTime.count()) + " ms)\r\n");
+    breakTimer_.expires_after(kBreakTime);
+    breakTimer_.async_wait([this](const boost::system::error_code &ec) {
+        if (ec || done_)
+            return;
+        breaking_ = false;
+        std::string clearError;
+        if (!link_.SetBreak(false, &clearError))
+            WriteLocal("[winserial] " + clearError + "\r\n");
+        StartWrite(); // what was typed during the break
+    });
+}
+
+void Bridge::ToggleDtr()
+{
+    const bool on = !options_.lines.dtr;
+    std::string error;
+    if (!link_.SetDtr(on, &error))
+    {
+        WriteLocal("[winserial] " + error + "\r\n");
+        return;
+    }
+    options_.lines.dtr = on;
+    WriteLocal(std::string("[winserial] DTR ") + (on ? "on" : "off") + "\r\n");
+}
+
+void Bridge::ToggleRts()
+{
+    if (options_.settings.flow == serial::FlowControl::RtsCts)
+    {
+        WriteLocal("[winserial] RTS is driven by RTS/CTS flow control (Ctrl+] p changes it)\r\n");
+        return;
+    }
+    const bool on = !options_.lines.rts;
+    std::string error;
+    if (!link_.SetRts(on, &error))
+    {
+        WriteLocal("[winserial] " + error + "\r\n");
+        return;
+    }
+    options_.lines.rts = on;
+    WriteLocal(std::string("[winserial] RTS ") + (on ? "on" : "off") + "\r\n");
+}
+
+void Bridge::OpenPortSettings()
+{
+    if (g_portDialogOpen.exchange(true))
+    {
+        WriteLocal("[winserial] the port settings dialog is already open\r\n");
+        return;
+    }
+    if (!dialogLink_)
+    {
+        dialogLink_ = std::make_shared<DialogLink>();
+        dialogLink_->bridge = this;
+    }
+    picker::PortSettings current;
+    current.settings = options_.settings;
+    current.lines = options_.lines;
+    current.enter = options_.enter;
+    current.pasteDelayMs = options_.pasteDelayMs;
+    WriteLocal("[winserial] port settings: see the dialog (the port stays open)\r\n");
+    output_.Flush();
+
+    // Its own thread, so the port is still read while the dialog is open (a modal dialog on this
+    // thread would stop the session, and the driver's buffer would overflow on a busy device).
+    std::thread([link = dialogLink_, &io = io_, form = picker::FormFromPortSettings(current),
+                 name = link_.Name()]() mutable {
+        const bool applied = picker::ShowPortSettingsDialog(form, name);
+        g_portDialogOpen = false;
+        if (!applied)
+            return;
+        std::lock_guard<std::mutex> lock(link->m);
+        if (!link->bridge)
+            return; // the session moved on (port lost, closed): nothing to apply to
+        asio::post(io, [link, p = picker::PortSettingsFromForm(form)] {
+            // On the session's thread, where the bridge is destroyed: no lock needed to use it.
+            if (link->bridge && !link->bridge->done_)
+                link->bridge->ApplyPortSettings(p);
+        });
+    }).detach();
+}
+
+void Bridge::ApplyPortSettings(const picker::PortSettings &p)
+{
+    if (p.settings == options_.settings && p.lines == options_.lines && p.enter == options_.enter &&
+        p.pasteDelayMs == options_.pasteDelayMs)
+    {
+        WriteLocal("[winserial] port settings not changed\r\n");
+        return;
+    }
+    std::string error;
+    if (!link_.Reconfigure(p.settings, p.lines, &error))
+    {
+        WriteLocal("[winserial] " + error + " (settings not changed)\r\n");
+        return;
+    }
+    options_.settings = p.settings;
+    options_.lines = p.lines;
+    options_.enter = p.enter;
+    options_.pasteDelayMs = p.pasteDelayMs;
+    lineMode_.SetEnter(p.enter);
+    if (link_.IsPort())
+    {
+        options_.settingsText = serial::Describe(p.settings);
+        options_.flushDelay = FlushDelay(p.settings);
+    }
+    WriteLocal("[winserial] " + link_.Name() + ": " + serial::Describe(p.settings) + ", " +
+               serial::Describe(p.lines, p.settings.flow) + ", Enter sends " + EnterText(p.enter) +
+               ", paste delay " + (p.pasteDelayMs ? std::to_string(p.pasteDelayMs) + " ms" : std::string("off")) +
+               "\r\n");
 }
 
 std::string Bridge::SetsText() const
@@ -248,6 +480,30 @@ void Bridge::ReloadRules()
     WriteLocal(text);
 }
 
+void Bridge::ToggleLog()
+{
+    if (!log_)
+    {
+        WriteLocal("[winserial] the session log is not available here\r\n");
+        return;
+    }
+    if (log_->IsOn())
+    {
+        const std::string path = util::WideToUtf8(log_->Path().wstring());
+        log_->Stop();
+        WriteLocal("[winserial] log closed: " + path + "\r\n");
+        return;
+    }
+    std::string error;
+    if (!log_->Start(&error))
+    {
+        WriteLocal("[winserial] cannot start the log: " + error + "\r\n");
+        return;
+    }
+    WriteLocal("[winserial] logging " + link_.Name() + " to " + util::WideToUtf8(log_->Path().wstring()) +
+               "\r\n  (what the device sends, including the echo of what you type)\r\n");
+}
+
 void Bridge::Finish(End end, std::string error)
 {
     if (done_)
@@ -257,6 +513,15 @@ void Bridge::Finish(End end, std::string error)
     error_ = std::move(error);
     flushTimer_.cancel();
     rulesTimer_.cancel();
+    onConnectTimer_.cancel();
+    pasteTimer_.cancel();
+    breakTimer_.cancel();
+    if (breaking_)
+    {
+        std::string ignored;
+        link_.SetBreak(false, &ignored);
+        breaking_ = false;
+    }
     link_.Close(); // cancels the pending read
     work_.reset();
 }

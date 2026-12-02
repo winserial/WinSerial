@@ -23,7 +23,8 @@ public:
     // Opens "COM5" (any case) with the given settings. Returns nullptr and sets *error to a message
     // for the user on failure (port missing, in use, settings refused by the driver).
     static std::unique_ptr<Link> OpenPort(boost::asio::io_context &io, const std::string &portName,
-                                          const LineSettings &settings, std::string *error);
+                                          const LineSettings &settings, std::string *error,
+                                          const ControlLines &lines = {});
     // Connects to \\.\pipe\<name> (test transport, --test-pipe). Settings are not applied.
     static std::unique_ptr<Link> OpenPipe(boost::asio::io_context &io, const std::string &pipeName,
                                           std::string *error);
@@ -33,14 +34,25 @@ public:
     void AsyncWrite(boost::asio::const_buffer buffer, Handler handler);
     void Close();
 
+    // Line control. On the test pipe they change nothing and succeed (a pipe has no lines).
+    // Returns false and sets *error when the driver refuses.
+    bool SetDtr(bool on, std::string *error);
+    bool SetRts(bool on, std::string *error);
+    bool SetBreak(bool on, std::string *error); // break on: TX held low until it is turned off
+    // New settings on the open port (Ctrl+] p); the port stays open.
+    bool Reconfigure(const LineSettings &settings, const ControlLines &lines, std::string *error);
+    bool IsPort() const { return isPort_; }
+
     // "COM5", or "pipe:<name>" for the test transport.
     const std::string &Name() const { return name_; }
 
 private:
-    Link(boost::asio::io_context &io, void *handle, std::string name);
+    Link(boost::asio::io_context &io, void *handle, std::string name, bool isPort);
+    bool Escape(unsigned long function, const char *what, std::string *error);
 
     boost::asio::windows::stream_handle stream_;
     std::string name_;
+    bool isPort_;
 };
 
 // "COM5" -> 5 (case-insensitive); 0 when the text is not COM<1-255>.
@@ -68,7 +80,9 @@ struct DcbFields
     bool outxCtsFlow = false;
     bool rtsHandshake = false;  // RTS_CONTROL_HANDSHAKE, else RTS_CONTROL_ENABLE
     bool xonXoff = false;
+    bool dtrEnable = true;      // DTR_CONTROL_ENABLE, else DTR_CONTROL_DISABLE
+    bool rtsEnable = true;      // RTS_CONTROL_ENABLE, else RTS_CONTROL_DISABLE (without handshake)
 };
-DcbFields ToDcbFields(const LineSettings &settings);
+DcbFields ToDcbFields(const LineSettings &settings, const ControlLines &lines = {});
 
 } // namespace winserial::serial

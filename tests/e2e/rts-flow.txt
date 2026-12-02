@@ -1,0 +1,11 @@
+#! args: --test-pipe ${PIPE} --flow rtscts
+# With RTS/CTS flow control the driver drives RTS: Ctrl+] s says so instead.
+expect fake device ready
+send \x1ds
+expect RTS is driven by RTS/CTS flow control
+send \x1di
+expect Control lines: DTR on, RTS flow control
+expect Paste delay: off
+send \x1dx
+expect closed pipe:
+exit 0

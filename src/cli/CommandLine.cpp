@@ -51,6 +51,31 @@ std::vector<std::string> SplitList(const std::string &text)
     return out;
 }
 
+std::string Lower(std::string s)
+{
+    for (char &c : s)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// "0".."1000" (serial::kMaxPasteDelayMs)
+bool ParseMs(const std::string &text, unsigned *ms)
+{
+    if (text.empty() || text.size() > 4)
+        return false;
+    unsigned n = 0;
+    for (char c : text)
+    {
+        if (!std::isdigit(static_cast<unsigned char>(c)))
+            return false;
+        n = n * 10 + static_cast<unsigned>(c - '0');
+    }
+    if (n > serial::kMaxPasteDelayMs)
+        return false;
+    *ms = n;
+    return true;
+}
+
 } // namespace
 
 bool ParsePortTarget(std::string_view text, Options &options, bool *baudGiven, bool *frameGiven, std::string *error)
@@ -228,6 +253,59 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             o.echoGiven = true;
             sessionFlags = true;
         }
+        else if (a == "--reconnect" || a == "--no-reconnect")
+        {
+            o.reconnect = a == "--reconnect";
+            o.reconnectGiven = true;
+            sessionFlags = true;
+        }
+        else if (a == "--dtr" || a == "--rts")
+        {
+            const auto v = value();
+            const std::string s = v ? Lower(*v) : std::string();
+            if (s != "on" && s != "off")
+                return Fail(a + " needs on or off, e.g. " + a + " off");
+            (a == "--dtr" ? o.dtr : o.rts) = s == "on";
+            sessionFlags = true;
+        }
+        else if (a == "--paste-delay")
+        {
+            const auto v = value();
+            unsigned ms = 0;
+            if (!v || !ParseMs(*v, &ms))
+                return Fail("--paste-delay needs milliseconds from 0 to " + std::to_string(serial::kMaxPasteDelayMs) +
+                            ", e.g. --paste-delay 5");
+            o.pasteDelayMs = ms;
+            sessionFlags = true;
+        }
+        else if (a == "--log" || a == "--no-log")
+        {
+            o.log = a == "--log";
+            sessionFlags = true;
+        }
+        else if (a == "--log-no-timestamps")
+        {
+            o.logNoTimestamps = true;
+            sessionFlags = true;
+        }
+        else if (a == "--timestamps")
+        {
+            o.screenTimestamps = true;
+            sessionFlags = true;
+        }
+        else if (a == "--on-connect")
+        {
+            auto v = value();
+            if (!v || v->empty() || v->find_first_of("\r\n") != std::string::npos)
+                return Fail("--on-connect needs a command (one line), e.g. --on-connect \"dmesg -w\"");
+            o.onConnect.push_back(*v);
+            sessionFlags = true;
+        }
+        else if (a == "--no-on-connect")
+        {
+            o.noOnConnect = true;
+            sessionFlags = true;
+        }
         else if (a == "--no-highlight")
         {
             o.highlight = false;
@@ -350,8 +428,20 @@ std::string UsageText()
            "  --echo                  Local echo: edit a line locally, send it with Enter\n"
            "                          (for devices that do not echo); --no-echo\n"
            "  --enter <cr|lf|crlf>    What the Enter key sends (default cr)\n"
+           "  --no-reconnect          Exit when the port is lost, instead of waiting for it to\n"
+           "                          come back and reopening it (the default); --reconnect\n"
            "  --highlight <sets>      Highlight rule sets, comma separated (default: default)\n"
            "  --no-highlight          Turn off keyword highlighting (Ctrl+] f turns it on)\n"
+           "  --dtr <on|off>          DTR when the port opens (default on; Ctrl+] d toggles it)\n"
+           "  --rts <on|off>          RTS when the port opens (default on; Ctrl+] s toggles it)\n"
+           "  --paste-delay <ms>      Pause after each character sent, for devices that lose bytes\n"
+           "                          when you paste (0-1000, default 0)\n"
+           "  --log                   Log the session to %LOCALAPPDATA%\\WinSerial\\logs (--no-log: off;\n"
+           "                          Ctrl+] l turns it on and off)\n"
+           "  --log-no-timestamps     Leave out the time on each log file line (on by default)\n"
+           "  --timestamps            Show the time at the start of each line on screen (Ctrl+] t)\n"
+           "  --on-connect <command>  Type a command to the device once the port is open; repeat for\n"
+           "                          more (--no-on-connect: skip the profile's)\n"
            "  --list-ports            List the COM ports with their names and USB ids\n"
            "  -V, --version           Show version\n"
            "  -h, --help              Show this help\n"
@@ -372,7 +462,8 @@ std::string UsageText()
            "  winserial --check-rules            Check the file and preview each rule's color\n"
            "  winserial --test-rules \"<text>\"    Show <text> highlighted with the selected sets\n"
            "\n"
-           "In a session, press Ctrl+] then h for local commands (highlighting, echo, info, exit).\n";
+           "In a session, press Ctrl+] then h for local commands (highlighting, echo, log,\n"
+           "timestamps, break, DTR/RTS, port settings, info, reopen, exit).\n";
 }
 
 } // namespace winserial::cli

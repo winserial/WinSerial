@@ -1,0 +1,40 @@
+#! args: --test-pipe ${PIPE} --log --on-connect hello
+# --log logs from the start; --on-connect types "hello" once the device has been quiet for a moment.
+expect logging pipe:
+expect fake device ready
+expect world
+send colors\r
+send log\r
+expect ip 192.168.1.10
+send \x1di
+expect Log:
+expect logs\pipe-
+expect Timestamps on screen: off
+
+# Ctrl+] t: the time at the start of each line, in gray.
+send \x1dt
+expect timestamps on screen on
+send hello\r
+# (ConPTY passes the gray on as \e[90m)
+expect-raw \e[90m[
+expect ] world
+send \x1dt
+expect timestamps on screen off
+
+# Ctrl+] l closes the log and starts a new file.
+send \x1dl
+expect log closed:
+send eol\r
+expect eol: cr
+send \x1dl
+expect logging pipe:
+send \x1dx
+expect closed pipe:
+exit 0
+
+expect-file ${CONFIG}/logs/pipe-*.log # WinSerial session log: pipe:
+expect-file ${CONFIG}/logs/pipe-*.log ] world
+expect-file ${CONFIG}/logs/pipe-*.log ip 192.168.1.10
+reject-file ${CONFIG}/logs/pipe-*.log \e
+# Not logged while it was off.
+reject-file ${CONFIG}/logs/pipe-*.log eol: cr

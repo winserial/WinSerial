@@ -15,7 +15,14 @@ enum class Command
     Help,
     ToggleHighlight,
     ToggleEcho,
+    ToggleLog,
+    ToggleTimestamps,
+    Break,
+    ToggleDtr,
+    ToggleRts,
+    PortSettings,
     Info,
+    Reconnect,
     Exit,
     Unknown,
 };
@@ -35,7 +42,11 @@ public:
 
     // Feeds typed keys. After the escape key, the next key is a command:
     //   h or ?  help    f  toggle highlighting    e  toggle local echo
-    //   i       info    x  exit                   escape key again: send the escape key itself
+    //   l       session log on/off                t  timestamps on screen on/off
+    //   b       send a break                      d / s  toggle DTR / RTS
+    //   p       port settings dialog
+    //   i       info    r  reopen the port now     x  exit
+    //   escape key again: send the escape key itself
     // Letters also work with Ctrl held (Ctrl+F = f, Ctrl+I = i).
     EscapeResult Feed(std::string_view keys);
     bool Armed() const { return armed_; }

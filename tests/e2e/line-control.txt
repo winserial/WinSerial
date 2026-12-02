@@ -1,0 +1,24 @@
+#! args: --test-pipe ${PIPE} --paste-delay 5 --dtr off
+# Break, DTR/RTS and the paste delay. A test pipe has no control lines: the commands only change
+# WinSerial's state (a real port: tests/e2e/device and the release checklist).
+expect fake device ready
+send \x1di
+expect Control lines: DTR off, RTS on
+expect Paste delay: 5 ms
+# Paced one character at a time, still all there.
+send hello\r
+expect world
+send \x1dd
+expect DTR on
+send \x1ds
+expect RTS off
+send \x1di
+expect Control lines: DTR on, RTS off
+
+# Ctrl+] b: what is typed during the break is sent after it.
+send \x1dbhello\r
+expect break sent (250 ms)
+expect world
+send \x1dx
+expect closed pipe:
+exit 0

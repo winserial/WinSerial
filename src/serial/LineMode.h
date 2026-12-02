@@ -31,6 +31,7 @@ public:
     Output Feed(std::string_view keys);
 
     void Clear();
+    void SetEnter(EnterMode enter) { enter_ = enter; }
     const std::string &Line() const { return line_; }
 
 private:

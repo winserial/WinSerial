@@ -16,7 +16,7 @@ IDI_WINSERIAL ICON "../../assets/icons/WinSerial.ico"
 // Ctrl+E (edit) or Ctrl+S (new from a port or a recent entry), and first thing with --dialog
 // (connect). The "Save as profile" check box is off in connect mode (Connect, Cancel) and on in
 // profile mode (Save, Save & Connect, Cancel); see ProfileDialog.cpp.
-IDD_PROFILE DIALOGEX 0, 0, 300, 212
+IDD_PROFILE DIALOGEX 0, 0, 300, 287
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "WinSerial"
@@ -46,15 +46,57 @@ BEGIN
     COMBOBOX        IDC_PF_ENTER, 225, 108, 65, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
     AUTOCHECKBOX    "&Local echo (line mode, for devices that do not echo)", IDC_PF_ECHO, 92, 127, 198, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Auto-reco&nnect (wait for the port to come back when it is lost)", IDC_PF_RECONNECT, 92, 140, 198, 10, WS_TABSTOP
 
-    LTEXT           "&Highlight sets:", IDC_PF_HIGHLIGHT_LABEL, 10, 145, 78, 8, SS_NOTIFY
-    EDITTEXT        IDC_PF_HIGHLIGHT, 92, 143, 198, 13, ES_AUTOHSCROLL | WS_TABSTOP
-    LTEXT           "Rule sets from highlight.json, comma separated (winserial --check-rules lists them).", -1, 92, 159, 198, 16
+    AUTOCHECKBOX    "Show ti&mestamps on screen", IDC_PF_SCREEN_TIMES, 92, 153, 198, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Lo&g the session to a file", IDC_PF_LOG, 92, 166, 110, 10, WS_TABSTOP
+    AUTOCHECKBOX    "with &times on each line", IDC_PF_LOG_TIMES, 205, 166, 85, 10, WS_TABSTOP
 
-    LTEXT           "", IDC_PF_ERROR, 10, 178, 280, 9
-    PUSHBUTTON      "Sa&ve", IDC_PF_SAVE, 125, 192, 50, 14, WS_TABSTOP
-    DEFPUSHBUTTON   "Save && C&onnect", IDOK, 180, 192, 62, 14, WS_TABSTOP
-    PUSHBUTTON      "Cancel", IDCANCEL, 247, 192, 43, 14, WS_TABSTOP
+    LTEXT           "&Highlight sets:", IDC_PF_HIGHLIGHT_LABEL, 10, 184, 78, 8, SS_NOTIFY
+    EDITTEXT        IDC_PF_HIGHLIGHT, 92, 182, 198, 13, ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "Rule sets from highlight.json, comma separated (winserial --check-rules lists them).", -1, 92, 198, 198, 16
+
+    LTEXT           "T&ype after opening:", IDC_PF_ON_CONNECT_LABEL, 10, 218, 78, 8, SS_NOTIFY
+    EDITTEXT        IDC_PF_ON_CONNECT, 92, 216, 198, 34, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_PF_ERROR, 10, 253, 280, 9
+    PUSHBUTTON      "Sa&ve", IDC_PF_SAVE, 125, 267, 50, 14, WS_TABSTOP
+    DEFPUSHBUTTON   "Save && C&onnect", IDOK, 180, 267, 62, 14, WS_TABSTOP
+    PUSHBUTTON      "Cancel", IDCANCEL, 247, 267, 43, 14, WS_TABSTOP
+END
+
+// Port settings of an open session (Ctrl+] p): applied to the open port, which stays open.
+IDD_PORT_SETTINGS DIALOGEX 0, 0, 250, 142
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "WinSerial: port settings"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "&Baud rate:", -1, 10, 12, 60, 8
+    COMBOBOX        IDC_PS_BAUD, 72, 10, 60, 150, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
+    RTEXT           "&Data bits:", -1, 135, 12, 45, 8
+    COMBOBOX        IDC_PS_DATABITS, 185, 10, 55, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+    LTEXT           "&Parity:", -1, 10, 30, 60, 8
+    COMBOBOX        IDC_PS_PARITY, 72, 28, 60, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    RTEXT           "S&top bits:", -1, 135, 30, 45, 8
+    COMBOBOX        IDC_PS_STOPBITS, 185, 28, 55, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+    LTEXT           "&Flow control:", -1, 10, 48, 60, 8
+    COMBOBOX        IDC_PS_FLOW, 72, 46, 60, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    RTEXT           "&Enter sends:", -1, 135, 48, 45, 8
+    COMBOBOX        IDC_PS_ENTER, 185, 46, 55, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+    LTEXT           "Control lines:", -1, 10, 66, 60, 8
+    AUTOCHECKBOX    "DT&R on", IDC_PS_DTR, 72, 65, 50, 10, WS_TABSTOP
+    AUTOCHECKBOX    "RT&S on", IDC_PS_RTS, 135, 65, 60, 10, WS_TABSTOP
+
+    LTEXT           "Paste dela&y:", IDC_PS_PASTE_LABEL, 10, 84, 60, 8, SS_NOTIFY
+    EDITTEXT        IDC_PS_PASTE, 72, 82, 30, 13, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "ms after each character sent", -1, 106, 84, 134, 8
+
+    LTEXT           "", IDC_PS_ERROR, 10, 104, 230, 9
+    DEFPUSHBUTTON   "&Apply", IDOK, 135, 120, 50, 14, WS_TABSTOP
+    PUSHBUTTON      "Cancel", IDCANCEL, 190, 120, 50, 14, WS_TABSTOP
 END
 
 VS_VERSION_INFO VERSIONINFO

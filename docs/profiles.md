@@ -41,7 +41,15 @@ renamed), one tab after the other.
       "flowControl": "none",       // none, xonxoff, rtscts
       "localEcho": false,          // line mode for devices that do not echo
       "enter": "cr",               // what Enter sends: cr, lf, crlf
-      "highlight": ["default", "kernel"]   // rule sets from highlight.json (default: ["default"])
+      "autoReconnect": true,       // wait for the port to come back when it is lost
+      "dtr": true,                 // DTR when the port opens (some boards reset on DTR/RTS)
+      "rts": true,                 // RTS when the port opens (not used with rtscts)
+      "pasteDelayMs": 0,           // pause after each character sent, 0-1000
+      "highlight": ["default", "kernel"],  // rule sets from highlight.json (default: ["default"])
+      "log": { "enabled": true, "timestamps": true },  // session log from the start (default: off),
+                                   // with the time on each line (default: true)
+      "screenTimestamps": false,   // the time at the start of each line on screen
+      "onConnect": ["dmesg -n 8"]  // typed to the device once the port is open (first open only)
     }
   ]
 }

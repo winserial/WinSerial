@@ -47,6 +47,23 @@ struct LineSettings
     }
 };
 
+// The modem control lines WinSerial drives: their state when the port opens (some boards reset
+// or stay in reset while DTR or RTS is asserted); Ctrl+] d / Ctrl+] s toggle them. With RTS/CTS
+// flow control the driver drives RTS itself and `rts` is not used.
+struct ControlLines
+{
+    bool dtr = true;
+    bool rts = true;
+
+    bool operator==(const ControlLines &o) const { return dtr == o.dtr && rts == o.rts; }
+};
+
+// "DTR on, RTS off"; "DTR on, RTS flow control" with RTS/CTS.
+std::string Describe(const ControlLines &lines, FlowControl flow);
+
+// Pause after each character typed or pasted (devices with a small receive buffer), 0-1000 ms.
+constexpr unsigned kMaxPasteDelayMs = 1000;
+
 // What the Enter key sends.
 enum class EnterMode
 {

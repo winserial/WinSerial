@@ -1,32 +1,21 @@
 // SPDX-License-Identifier: MIT
 #include "picker/ProfileDialog.h"
 
+#include "picker/DialogUtil.h"
 #include "resources/resource.h"
 #include "serial/PortList.h"
 #include "util/Utf8.h"
 
 #include <windows.h>
 
-#include <commctrl.h>
-
 #include <algorithm>
-
-#pragma comment(lib, "comctl32.lib")
 
 namespace winserial::picker
 {
 namespace
 {
 
-HWND g_terminal = nullptr;
-
-const wchar_t *const kBauds[] = {L"300",    L"1200",   L"2400",   L"4800",   L"9600",   L"19200",  L"38400",
-                                 L"57600",  L"115200", L"230400", L"460800", L"921600", L"1000000", L"2000000",
-                                 L"3000000"};
-const wchar_t *const kParity[] = {L"None", L"Odd", L"Even", L"Mark", L"Space"};
-const wchar_t *const kStopBits[] = {L"1", L"1.5", L"2"};
-const wchar_t *const kFlow[] = {L"None", L"XON/XOFF", L"RTS/CTS"};
-const wchar_t *const kEnter[] = {L"CR", L"LF", L"CR LF"};
+using namespace dialog;
 
 struct Context
 {
@@ -39,87 +28,6 @@ struct Context
     bool settingName = false;     // the name box is being set by code, not typed
     bool settingId = false;       // the id box is being set by code, not typed
 };
-
-std::string GetText(HWND dlg, int id)
-{
-    HWND ctl = ::GetDlgItem(dlg, id);
-    const int len = ::GetWindowTextLengthW(ctl);
-    std::wstring w(static_cast<size_t>(len) + 1, L'\0');
-    ::GetWindowTextW(ctl, w.data(), len + 1);
-    w.resize(static_cast<size_t>(len));
-    return util::WideToUtf8(w);
-}
-
-void SetText(HWND dlg, int id, const std::string &utf8)
-{
-    ::SetDlgItemTextW(dlg, id, util::Utf8ToWide(utf8).c_str());
-}
-
-void SetCue(HWND dlg, int id, const wchar_t *text)
-{
-    ::SendDlgItemMessageW(dlg, id, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(text));
-}
-
-template <size_t N>
-void FillCombo(HWND dlg, int id, const wchar_t *const (&items)[N], int selected)
-{
-    for (const wchar_t *item : items)
-        ::SendDlgItemMessageW(dlg, id, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item));
-    ::SendDlgItemMessageW(dlg, id, CB_SETCURSEL, static_cast<WPARAM>(selected), 0);
-}
-
-int Selection(HWND dlg, int id)
-{
-    return static_cast<int>(::SendDlgItemMessageW(dlg, id, CB_GETCURSEL, 0, 0));
-}
-
-// Windows only lets the foreground process move focus to another window; attaching to the
-// foreground thread's input makes SetForegroundWindow work from a console app in Windows Terminal.
-void BringToFront(HWND hwnd)
-{
-    if (!hwnd || !::IsWindow(hwnd))
-        return;
-    HWND fg = ::GetForegroundWindow();
-    const DWORD me = ::GetCurrentThreadId();
-    const DWORD fgThread = fg ? ::GetWindowThreadProcessId(fg, nullptr) : 0;
-    const bool attach = fgThread && fgThread != me && ::AttachThreadInput(me, fgThread, TRUE);
-    ::ShowWindow(hwnd, ::IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
-    ::BringWindowToTop(hwnd);
-    ::SetForegroundWindow(hwnd);
-    if (attach)
-        ::AttachThreadInput(me, fgThread, FALSE);
-}
-
-// Centers the dialog on the terminal window, kept inside that monitor's work area.
-void CenterOnTerminal(HWND dlg)
-{
-    RECT dr{};
-    ::GetWindowRect(dlg, &dr);
-    RECT anchor{};
-    HMONITOR mon = nullptr;
-    if (g_terminal && ::IsWindow(g_terminal) && ::IsWindowVisible(g_terminal) && !::IsIconic(g_terminal))
-    {
-        ::GetWindowRect(g_terminal, &anchor);
-        mon = ::MonitorFromWindow(g_terminal, MONITOR_DEFAULTTONEAREST);
-    }
-    else
-    {
-        POINT pt{};
-        ::GetCursorPos(&pt);
-        mon = ::MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-    }
-    MONITORINFO mi{sizeof(mi)};
-    ::GetMonitorInfoW(mon, &mi);
-    if (anchor.right <= anchor.left)
-        anchor = mi.rcWork;
-    const int w = dr.right - dr.left;
-    const int h = dr.bottom - dr.top;
-    int x = anchor.left + ((anchor.right - anchor.left) - w) / 2;
-    int y = anchor.top + ((anchor.bottom - anchor.top) - h) / 2;
-    x = std::max(static_cast<int>(mi.rcWork.left), std::min(x, static_cast<int>(mi.rcWork.right) - w));
-    y = std::max(static_cast<int>(mi.rcWork.top), std::min(y, static_cast<int>(mi.rcWork.bottom) - h));
-    ::SetWindowPos(dlg, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-}
 
 // Port list entries ("USB Serial Port (COM3)"), keeping what is typed in the box.
 void FillPorts(HWND dlg)
@@ -163,6 +71,13 @@ void FollowPort(HWND dlg, Context &ctx)
     FollowName(dlg, ctx);
 }
 
+// "with times on each line" only means something when the log is on.
+void UpdateLog(HWND dlg)
+{
+    const bool on = ::IsDlgButtonChecked(dlg, IDC_PF_LOG) == BST_CHECKED;
+    ::EnableWindow(::GetDlgItem(dlg, IDC_PF_LOG_TIMES), on ? TRUE : FALSE);
+}
+
 bool SavingProfile(HWND dlg)
 {
     return ::IsDlgButtonChecked(dlg, IDC_PF_SAVE_AS) == BST_CHECKED;
@@ -197,31 +112,12 @@ void SetupMode(HWND dlg, const Context &ctx)
     UpdateSaveAs(dlg, ctx);
 }
 
-// Hover help for the controls in `ids` (labels need SS_NOTIFY to receive the mouse).
-void AddTooltip(HWND dlg, HWND tip, std::initializer_list<int> ids, const wchar_t *text)
-{
-    for (int id : ids)
-    {
-        TOOLINFOW ti{};
-        ti.cbSize = sizeof(ti);
-        ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
-        ti.hwnd = dlg;
-        ti.uId = reinterpret_cast<UINT_PTR>(::GetDlgItem(dlg, id));
-        ti.lpszText = const_cast<wchar_t *>(text);
-        ::SendMessageW(tip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti));
-    }
-}
-
 // The tooltip window is owned by the dialog and destroyed with it.
 void AddTooltips(HWND dlg)
 {
-    HWND tip = ::CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
-                                 CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, dlg, nullptr,
-                                 ::GetModuleHandleW(nullptr), nullptr);
+    HWND tip = CreateTooltips(dlg);
     if (!tip)
         return;
-    ::SendMessageW(tip, TTM_SETMAXTIPWIDTH, 0, 320); // wrap long text
-    ::SendMessageW(tip, TTM_SETDELAYTIME, TTDT_AUTOPOP, 20000);
     AddTooltip(dlg, tip, {IDC_PF_NAME},
                L"Profile display name, shown in the picker and the tab title. It follows the port until you change it.");
     AddTooltip(dlg, tip, {IDC_PF_SAVE_AS},
@@ -232,6 +128,13 @@ void AddTooltips(HWND dlg)
     AddTooltip(dlg, tip, {IDC_PF_HIGHLIGHT_LABEL, IDC_PF_HIGHLIGHT},
                L"Rule sets from %APPDATA%\\WinSerial\\highlight.json, e.g. default,kernel.\n"
                L"Empty = default. winserial --init-rules creates a starter file.");
+    AddTooltip(dlg, tip, {IDC_PF_LOG, IDC_PF_LOG_TIMES},
+               L"What the device sends, as plain text, in %LOCALAPPDATA%\\WinSerial\\logs.\n"
+               L"Ctrl+] l turns it on and off during the session.");
+    AddTooltip(dlg, tip, {IDC_PF_SCREEN_TIMES}, L"[HH:MM:SS.mmm] at the start of each line. Ctrl+] t turns it on and off.");
+    AddTooltip(dlg, tip, {IDC_PF_ON_CONNECT_LABEL, IDC_PF_ON_CONNECT},
+               L"Commands typed to the device once the port is open and the device is quiet,\n"
+               L"one per line, each followed by Enter. Only on the first open, not after a reconnect.");
 }
 
 void Load(HWND dlg, Context &ctx)
@@ -244,17 +147,23 @@ void Load(HWND dlg, Context &ctx)
     for (const wchar_t *b : kBauds)
         ::SendDlgItemMessageW(dlg, IDC_PF_BAUD, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(b));
     SetText(dlg, IDC_PF_BAUD, f.baud);
-    const wchar_t *const bits[] = {L"5", L"6", L"7", L"8"};
-    FillCombo(dlg, IDC_PF_DATABITS, bits, std::clamp(f.dataBits, 5, 8) - 5);
+    FillCombo(dlg, IDC_PF_DATABITS, kDataBits, std::clamp(f.dataBits, 5, 8) - 5);
     FillCombo(dlg, IDC_PF_PARITY, kParity, static_cast<int>(f.parity));
     FillCombo(dlg, IDC_PF_STOPBITS, kStopBits, static_cast<int>(f.stopBits));
     FillCombo(dlg, IDC_PF_FLOW, kFlow, static_cast<int>(f.flow));
     FillCombo(dlg, IDC_PF_ENTER, kEnter, static_cast<int>(f.enter));
     ::CheckDlgButton(dlg, IDC_PF_ECHO, f.localEcho ? BST_CHECKED : BST_UNCHECKED);
+    ::CheckDlgButton(dlg, IDC_PF_RECONNECT, f.autoReconnect ? BST_CHECKED : BST_UNCHECKED);
+    ::CheckDlgButton(dlg, IDC_PF_SCREEN_TIMES, f.screenTimestamps ? BST_CHECKED : BST_UNCHECKED);
+    ::CheckDlgButton(dlg, IDC_PF_LOG, f.logEnabled ? BST_CHECKED : BST_UNCHECKED);
+    ::CheckDlgButton(dlg, IDC_PF_LOG_TIMES, f.logTimestamps ? BST_CHECKED : BST_UNCHECKED);
+    UpdateLog(dlg);
     SetText(dlg, IDC_PF_HIGHLIGHT, f.highlight);
+    SetText(dlg, IDC_PF_ON_CONNECT, f.onConnect);
 
     SetCue(dlg, IDC_PF_NAME, L"e.g. Pi4 console");
-    SetCue(dlg, IDC_PF_ID, L"from the name");    SetCue(dlg, IDC_PF_HIGHLIGHT, L"default");
+    SetCue(dlg, IDC_PF_ID, L"from the name");
+    SetCue(dlg, IDC_PF_HIGHLIGHT, L"default");
 }
 
 void Read(HWND dlg, ProfileForm &f)
@@ -269,7 +178,12 @@ void Read(HWND dlg, ProfileForm &f)
     f.flow = static_cast<serial::FlowControl>(std::max(0, Selection(dlg, IDC_PF_FLOW)));
     f.enter = static_cast<serial::EnterMode>(std::max(0, Selection(dlg, IDC_PF_ENTER)));
     f.localEcho = ::IsDlgButtonChecked(dlg, IDC_PF_ECHO) == BST_CHECKED;
+    f.autoReconnect = ::IsDlgButtonChecked(dlg, IDC_PF_RECONNECT) == BST_CHECKED;
+    f.screenTimestamps = ::IsDlgButtonChecked(dlg, IDC_PF_SCREEN_TIMES) == BST_CHECKED;
+    f.logEnabled = ::IsDlgButtonChecked(dlg, IDC_PF_LOG) == BST_CHECKED;
+    f.logTimestamps = ::IsDlgButtonChecked(dlg, IDC_PF_LOG_TIMES) == BST_CHECKED;
     f.highlight = GetText(dlg, IDC_PF_HIGHLIGHT);
+    f.onConnect = GetText(dlg, IDC_PF_ON_CONNECT);
 }
 
 int ControlFor(int field)
@@ -293,12 +207,7 @@ void Finish(HWND dlg, Context &ctx, DialogResult result)
     const bool forSave = result != DialogResult::Connect;
     if (const auto err = ValidateForm(*ctx.form, *ctx.existing, forSave))
     {
-        SetText(dlg, IDC_PF_ERROR, err->message);
-        if (const int ctl = ControlFor(err->field))
-        {
-            ::SetFocus(::GetDlgItem(dlg, ctl));
-            ::SendDlgItemMessageW(dlg, ctl, EM_SETSEL, 0, -1);
-        }
+        ShowError(dlg, IDC_PF_ERROR, ControlFor(err->field), err->message);
         return;
     }
     ctx.result = result;
@@ -340,14 +249,7 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         FillPorts(dlg);
         return TRUE;
     case WM_CTLCOLORSTATIC:
-        if (reinterpret_cast<HWND>(lp) == ::GetDlgItem(dlg, IDC_PF_ERROR))
-        {
-            HDC dc = reinterpret_cast<HDC>(wp);
-            ::SetTextColor(dc, RGB(192, 0, 0));
-            ::SetBkMode(dc, TRANSPARENT);
-            return reinterpret_cast<INT_PTR>(::GetSysColorBrush(COLOR_BTNFACE));
-        }
-        return FALSE;
+        return ErrorColor(dlg, IDC_PF_ERROR, wp, lp);
     case WM_COMMAND:
         if (!ctx)
             return FALSE;
@@ -365,6 +267,10 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_PF_SAVE_AS:
             if (HIWORD(wp) == BN_CLICKED)
                 UpdateSaveAs(dlg, *ctx);
+            return TRUE;
+        case IDC_PF_LOG:
+            if (HIWORD(wp) == BN_CLICKED)
+                UpdateLog(dlg);
             return TRUE;
         case IDC_PF_PORT:
             if (HIWORD(wp) == CBN_EDITCHANGE || HIWORD(wp) == CBN_SELCHANGE)
@@ -399,18 +305,12 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 
 void CaptureTerminalWindow()
 {
-    g_terminal = ::GetForegroundWindow();
+    TerminalWindow() = ::GetForegroundWindow();
 }
 
 DialogResult ShowProfileDialog(ProfileForm &form, const std::vector<config::Profile> &existing, DialogMode mode)
 {
-    static bool controlsReady = false;
-    if (!controlsReady)
-    {
-        INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_STANDARD_CLASSES | ICC_BAR_CLASSES}; // tooltips
-        ::InitCommonControlsEx(&icc);
-        controlsReady = true;
-    }
+    InitDialogControls();
     Context ctx;
     ctx.form = &form;
     ctx.existing = &existing;
@@ -419,7 +319,7 @@ DialogResult ShowProfileDialog(ProfileForm &form, const std::vector<config::Prof
     // cross-process owner can block input. The dialog is centered on it and brought to the front.
     ::DialogBoxParamW(::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_PROFILE), nullptr, DialogProc,
                       reinterpret_cast<LPARAM>(&ctx));
-    BringToFront(g_terminal);
+    BringToFront(TerminalWindow());
     return ctx.result;
 }
 

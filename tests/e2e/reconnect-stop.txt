@@ -1,0 +1,9 @@
+#! args: --test-pipe ${PIPE}
+# The device does not come back: Esc stops waiting, and WinSerial exits with 255.
+expect fake device ready
+send bye\r
+expect connection to pipe:
+expect waiting for pipe:
+send \x1b
+expect stopped waiting for pipe:
+exit 255

@@ -4,6 +4,7 @@
 
 #include "serial/Settings.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,10 +48,21 @@ struct Options
     bool echoGiven = false;
     serial::EnterMode enter = serial::EnterMode::Cr; // --enter
     bool enterGiven = false;
+    bool reconnect = true; // --no-reconnect: exit when the port is lost
+    bool reconnectGiven = false;
     bool highlight = true; // --no-highlight
     bool highlightGiven = false;
     std::vector<std::string> highlightSets{"default"}; // --highlight a,b
     bool highlightSetsGiven = false;
+
+    std::optional<bool> dtr;            // --dtr on|off: DTR when the port opens
+    std::optional<bool> rts;            // --rts on|off
+    std::optional<unsigned> pasteDelayMs; // --paste-delay <ms>
+    std::optional<bool> log;            // --log / --no-log: session log to a file
+    bool logNoTimestamps = false;       // --log-no-timestamps: no times in the log file
+    bool screenTimestamps = false;      // --timestamps: time at the start of each line on screen
+    std::vector<std::string> onConnect; // --on-connect <command>, may be repeated
+    bool noOnConnect = false;           // --no-on-connect: skip the profile's commands
 
     std::string testText; // --test-rules
 };
