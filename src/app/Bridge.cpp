@@ -40,12 +40,6 @@ Bridge::Bridge(asio::io_context &io, serial::Link &link, console::OutputWriter &
 {
 }
 
-struct Bridge::DialogLink
-{
-    std::mutex m;
-    Bridge *bridge = nullptr; // null once the bridge is gone (set and read under m)
-};
-
 namespace
 {
 std::atomic<bool> g_portDialogOpen{false}; // one dialog at a time, across reconnects
@@ -62,11 +56,22 @@ std::string EnterText(serial::EnterMode mode)
 
 Bridge::~Bridge()
 {
-    if (dialogLink_)
+    if (inbox_)
     {
-        std::lock_guard<std::mutex> lock(dialogLink_->m);
-        dialogLink_->bridge = nullptr;
+        std::lock_guard<std::mutex> lock(inbox_->m);
+        if (inbox_->bridge == this)
+            inbox_->bridge = nullptr;
     }
+}
+
+// On the session's thread: to the running bridge, else kept for the next one.
+void Bridge::Deliver(const std::shared_ptr<PortSettingsInbox> &inbox, const picker::PortSettings &p)
+{
+    std::lock_guard<std::mutex> lock(inbox->m);
+    if (inbox->bridge && !inbox->bridge->done_)
+        inbox->bridge->ApplyPortSettings(p);
+    else
+        inbox->pending = p;
 }
 
 void Bridge::ArmOnConnect(std::chrono::steady_clock::time_point when)
@@ -85,6 +90,21 @@ Bridge::End Bridge::Run(console::InputReader &input)
 {
     io_.restart();
     work_.emplace(asio::make_work_guard(io_));
+    if (inbox_)
+    {
+        std::lock_guard<std::mutex> lock(inbox_->m);
+        inbox_->bridge = this;
+        inbox_->io = &io_;
+        if (inbox_->pending)
+        {
+            // Applied while the port was gone: apply to the reopened one.
+            asio::post(io_, [this, p = *inbox_->pending] {
+                if (!done_)
+                    ApplyPortSettings(p, true);
+            });
+            inbox_->pending.reset();
+        }
+    }
     input.Start([this](std::string keys) {
         asio::post(io_, [this, keys = std::move(keys)] {
             if (!done_)
@@ -101,6 +121,16 @@ Bridge::End Bridge::Run(console::InputReader &input)
     }
     io_.run();
     input.Stop();
+    // Keys typed between the end of run() and Stop() were posted after the loop ended. Run them
+    // now, while this bridge exists (done_ is set: they are dropped); left in the queue, the next
+    // bridge's run() would call them on this destroyed object.
+    io_.poll();
+    if (inbox_)
+    {
+        std::lock_guard<std::mutex> lock(inbox_->m);
+        if (inbox_->bridge == this)
+            inbox_->bridge = nullptr;
+    }
     FlushPending();
     return end_;
 }
@@ -127,6 +157,11 @@ void Bridge::OnDevice(const boost::system::error_code &ec, std::size_t n)
     if (!onConnect_.empty())
         ArmOnConnect((std::min)(std::chrono::steady_clock::now() + kOnConnectQuiet, onConnectDeadline_));
     WriteScreen(stamper_->Process(highlighter_.Process(bytes)));
+    if (log_)
+    {
+        if (const std::string failure = log_->TakeFailure(); !failure.empty())
+            WriteLocal("[winserial] log stopped: " + failure + "\r\n");
+    }
 
     // Show a held-back partial line (e.g. a prompt) when no more data comes soon. Starting a new
     // wait cancels the previous one.
@@ -384,10 +419,11 @@ void Bridge::OpenPortSettings()
         WriteLocal("[winserial] the port settings dialog is already open\r\n");
         return;
     }
-    if (!dialogLink_)
+    if (!inbox_)
     {
-        dialogLink_ = std::make_shared<DialogLink>();
-        dialogLink_->bridge = this;
+        inbox_ = std::make_shared<PortSettingsInbox>();
+        inbox_->bridge = this;
+        inbox_->io = &io_;
     }
     picker::PortSettings current;
     current.settings = options_.settings;
@@ -399,25 +435,27 @@ void Bridge::OpenPortSettings()
 
     // Its own thread, so the port is still read while the dialog is open (a modal dialog on this
     // thread would stop the session, and the driver's buffer would overflow on a busy device).
-    std::thread([link = dialogLink_, &io = io_, form = picker::FormFromPortSettings(current),
-                 name = link_.Name()]() mutable {
+    std::thread([inbox = inbox_, form = picker::FormFromPortSettings(current), name = link_.Name()]() mutable {
         const bool applied = picker::ShowPortSettingsDialog(form, name);
         g_portDialogOpen = false;
         if (!applied)
             return;
-        std::lock_guard<std::mutex> lock(link->m);
-        if (!link->bridge)
-            return; // the session moved on (port lost, closed): nothing to apply to
-        asio::post(io, [link, p = picker::PortSettingsFromForm(form)] {
-            // On the session's thread, where the bridge is destroyed: no lock needed to use it.
-            if (link->bridge && !link->bridge->done_)
-                link->bridge->ApplyPortSettings(p);
-        });
+        const picker::PortSettings p = picker::PortSettingsFromForm(form);
+        std::lock_guard<std::mutex> lock(inbox->m);
+        if (!inbox->bridge)
+        {
+            inbox->pending = p; // the port is gone for now: the next bridge applies it
+            return;
+        }
+        // A bridge is registered, so its io_context exists; the session's thread applies it.
+        asio::post(*inbox->io, [inbox, p] { Deliver(inbox, p); });
     }).detach();
 }
 
-void Bridge::ApplyPortSettings(const picker::PortSettings &p)
+void Bridge::ApplyPortSettings(const picker::PortSettings &p, bool afterReconnect)
 {
+    if (afterReconnect)
+        WriteLocal("[winserial] applying the port settings from the dialog (applied while the port was gone)\r\n");
     if (p.settings == options_.settings && p.lines == options_.lines && p.enter == options_.enter &&
         p.pasteDelayMs == options_.pasteDelayMs)
     {

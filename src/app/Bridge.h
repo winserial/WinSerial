@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -64,6 +65,19 @@ struct SessionOptions
 // can pause longer than 10 ms between two writes, which made the split-keyword test flaky.
 std::chrono::milliseconds FlushDelay(const std::optional<serial::LineSettings> &settings);
 
+class Bridge;
+
+// Hands the result of the Ctrl+] p dialog (it runs on its own thread) to the bridge that is
+// running, or keeps it for the next one when the port was lost while the dialog was open. One per
+// session, so an Apply after a reconnect still reaches the port.
+struct PortSettingsInbox
+{
+    std::mutex m;
+    Bridge *bridge = nullptr;               // the running bridge (set and cleared on its thread)
+    boost::asio::io_context *io = nullptr;  // its event loop
+    std::optional<picker::PortSettings> pending; // applied when the next bridge starts
+};
+
 class Bridge
 {
 public:
@@ -98,6 +112,9 @@ public:
     Bridge(const Bridge &) = delete;
     Bridge &operator=(const Bridge &) = delete;
 
+    // Without it, the bridge makes its own (Apply after the bridge ended is then dropped).
+    void SetPortSettingsInbox(std::shared_ptr<PortSettingsInbox> inbox) { inbox_ = std::move(inbox); }
+
     // Ctrl+] e, d, s and p may have changed them; the next connection of the session keeps them.
     const SessionOptions &Options() const { return options_; }
 
@@ -123,7 +140,7 @@ private:
     void ToggleDtr();
     void ToggleRts();
     void OpenPortSettings();
-    void ApplyPortSettings(const picker::PortSettings &p);
+    void ApplyPortSettings(const picker::PortSettings &p, bool afterReconnect = false);
     void ArmOnConnect(std::chrono::steady_clock::time_point when);
     std::string InfoText() const;
     std::string SetsText() const; // "default,kernel"
@@ -142,9 +159,8 @@ private:
     boost::asio::steady_timer breakTimer_;
     boost::asio::steady_timer pasteTimer_;
     bool breaking_ = false; // a break is on: writes wait
-    // Lets the port settings dialog (own thread) hand its result to this bridge while it exists.
-    struct DialogLink;
-    std::shared_ptr<DialogLink> dialogLink_;
+    std::shared_ptr<PortSettingsInbox> inbox_;
+    static void Deliver(const std::shared_ptr<PortSettingsInbox> &inbox, const picker::PortSettings &p);
     std::chrono::steady_clock::time_point onConnectDeadline_;
     std::string onConnect_; // not sent yet
     log::ScreenTimestamper ownStamper_;

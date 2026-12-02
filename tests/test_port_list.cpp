@@ -21,6 +21,10 @@ TEST_CASE("port list: serial number from the instance id", "[ports]")
     CHECK(SerialFromInstanceId("ACPI").empty());
     CHECK(SerialFromInstanceId("FTDIBUS\\VID_0403+PID_6015+FT12AB34A\\0000") == "FT12AB34");
     CHECK(SerialFromInstanceId("FTDIBUS\\VID_0403+PID_6015+\\0000").empty());
+    CHECK(InterfaceFromInstanceId("FTDIBUS\\VID_0403+PID_6010+FT55AA11B\\0000") == "B");
+    CHECK(InterfaceFromInstanceId("FTDIBUS\\VID_0403+PID_6015+FT12AB34A\\0000") == "A");
+    CHECK(InterfaceFromInstanceId("USB\\VID_0403&PID_6001\\A12345").empty());
+    CHECK(InterfaceFromInstanceId("FTDIBUS\\VID_0403+PID_6015+\\0000").empty());
 }
 
 TEST_CASE("port list: names", "[ports]")

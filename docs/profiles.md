@@ -55,7 +55,10 @@ renamed), one tab after the other.
 }
 ```
 
-- Comments (`//`, `/* */`) are allowed. Only `id` and `port` are required.
+- Comments (`//`, `/* */`) are allowed when you edit the file, but WinSerial writes it back as
+  plain JSON when it saves (`--save`, `--delete`, the picker), so they are lost then. Top-level
+  keys other than `version` and `profiles` (e.g. `$schema`) are kept. Only `id` and `port` are
+  required.
 - Ids are 1-64 letters, digits, `.`, `_` or `-`, are not case-sensitive, and cannot look like a
   port (`COM` followed by a digit), so `winserial COM5` always means the port.
 - A profile with a mistake is skipped and the error names it (`profiles[1] ('pi4'): ...`);

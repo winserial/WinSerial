@@ -97,8 +97,9 @@ COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
 ```
 
 Exit codes: `0` after `Ctrl+]` `x` (or Esc / Cancel in the picker and the dialog), `1` for other
-errors (e.g. a file that cannot be saved), `2` for a wrong command line or an unknown profile,
-`255` when the port cannot be opened, or is lost and does not come back (see below).
+errors (e.g. a file that cannot be saved), `2` for a wrong command line or an unknown profile
+(also `--delete` of one), `255` when the port cannot be opened, or is lost and does not come back
+(see below; also when you stop waiting for it with Esc or `Ctrl+]` `x`).
 
 ### When the port goes away
 
@@ -191,7 +192,13 @@ The connect dialog and the profile dialog have the same fields:
 | Baud rate, Data bits, Parity, Stop bits, Flow control | Checked in the dialog (e.g. 1.5 stop bits need 5 data bits) |
 | Enter sends, Local echo | What Enter sends (CR, LF, CR LF); line mode for devices that do not echo |
 | Auto-reconnect | Wait for the port to come back when it is lost (on by default) |
+| Show timestamps on screen | The time at the start of each line (`Ctrl+]` `t`) |
+| Log the session to a file, with times on each line | Session log from the start (`Ctrl+]` `l`) |
 | Highlight sets | Rule sets from `highlight.json`, e.g. `default,kernel` |
+| Type after opening | Commands typed to the device once the port is open, one per line (first open only) |
+
+DTR/RTS on open and the paste delay are not in the dialog: set them in `profiles.json` or on the
+command line, or for the session with `Ctrl+]` `p`. Saving a profile from the dialog keeps them.
 
 - **Connect dialog** (Enter on a port, `--dialog`): **Save as profile** is off, so Name and Profile
   ID are not used. **Connect** (Enter) opens the port; with **Save as profile** checked, it saves
@@ -215,8 +222,8 @@ WinSerial 1.x started with its settings dialog; Cancel there quits.
   that lose characters when you paste a long command.
 - `Ctrl+]` `p` opens a dialog with the baud rate, frame, flow control, Enter, DTR/RTS and paste
   delay of the open port; **Apply** changes them without closing it (the port keeps being read
-  while the dialog is open). The changes last for the session, also after a reconnect; the profile
-  is not changed.
+  while the dialog is open). The changes last for the session, also after a reconnect; an Apply
+  while the port is gone is applied when it is reopened. The profile is not changed.
 
 ### Session log, timestamps and on-connect commands
 
@@ -225,8 +232,10 @@ the device sends, including the echo of what you type, to
 `%LOCALAPPDATA%\WinSerial\logs\<profile or port>-YYYYMMDD-HHMMSS.log`. The log is plain text:
 colors and other escape sequences are left out, full-screen apps (`vi`, `less`) are only noted,
 and each line starts with the time it arrived (`--log-no-timestamps` leaves it out). Each
-`Ctrl+]` `l` that turns the log on starts a new file. A lost and reopened port is noted in the
-same file:
+`Ctrl+]` `l` that turns the log on starts a new file. The file can be read while it is written
+(`Get-Content -Wait`, an editor). A line longer than 16 KB (binary data, no line ends) is written in
+pieces. When the file cannot be written (disk full, drive removed), the log stops and the session
+says so. A lost and reopened port is noted in the same file:
 
 ```text
 # WinSerial session log: Pi4 console (COM3) 115200 8N1, started 2026-12-02 15:40:10

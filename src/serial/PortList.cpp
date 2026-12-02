@@ -74,7 +74,10 @@ void AddFromSetupApi(std::vector<PortInfo> &ports)
         {
             wchar_t id[512] = {};
             if (::SetupDiGetDeviceInstanceIdW(devs, &dev, id, static_cast<DWORD>(std::size(id)), nullptr))
+            {
                 p.serial = SerialFromInstanceId(util::WideToUtf8(id));
+                p.usbInterface = InterfaceFromInstanceId(util::WideToUtf8(id));
+            }
         }
         ports.push_back(std::move(p));
     }
@@ -183,6 +186,19 @@ std::string SerialFromInstanceId(const std::string &instanceId)
         return {};
     const std::string last = instanceId.substr(slash + 1);
     return last.find('&') == std::string::npos ? last : std::string();
+}
+
+std::string InterfaceFromInstanceId(const std::string &instanceId)
+{
+    const auto plus = instanceId.find("+PID_");
+    if (plus == std::string::npos)
+        return {};
+    const auto end = instanceId.find('\\', plus);
+    if (end == std::string::npos || end == 0)
+        return {};
+    const char last = instanceId[end - 1];
+    const std::string serial = SerialFromInstanceId(instanceId);
+    return (last >= 'A' && last <= 'D' && !serial.empty()) ? std::string(1, last) : std::string();
 }
 
 std::string StripPortSuffix(const std::string &friendlyName, const std::string &portName)
