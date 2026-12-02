@@ -68,6 +68,8 @@ winserial [options] <profile>           Open a saved profile; options override i
   --flow <mode>           Flow control: none (default), xonxoff, rtscts
   --echo                  Local echo: edit a line locally, send it with Enter; --no-echo
   --enter <cr|lf|crlf>    What the Enter key sends (default cr)
+  --no-reconnect          Exit when the port is lost, instead of waiting for it to come back
+                          and reopening it (the default); --reconnect
   --highlight <sets>      Highlight rule sets, comma separated (default: default)
   --no-highlight          Turn off keyword highlighting (Ctrl+] f turns it on)
   --list-ports            List the COM ports with their names and USB ids
@@ -83,7 +85,28 @@ COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
 
 Exit codes: `0` after `Ctrl+]` `x` (or Esc / Cancel in the picker and the dialog), `1` for other
 errors (e.g. a file that cannot be saved), `2` for a wrong command line or an unknown profile,
-`255` when the port cannot be opened or is lost (e.g. the USB adapter was unplugged).
+`255` when the port cannot be opened, or is lost and does not come back (see below).
+
+### When the port goes away
+
+When the device goes away (USB adapter unplugged, a board with a USB serial port that reboots),
+WinSerial waits for it to come back and opens it again with the same settings, in the same tab:
+
+```text
+[winserial] connection to COM3 lost: the device was unplugged or the port was closed
+[winserial] waiting for COM3 (4 s) - Enter: try now, Esc: stop - COM3 does not exist
+[winserial] reopened COM3 after 6 s (115200 8N1)
+```
+
+The port is tried every second; the waiting line is replaced by the reopened one, which says how
+long the port was gone. A USB adapter with a serial number (e.g. FTDI) that comes back
+under another COM number is found there (`COM3 is back as COM7`). **Esc** stops waiting (exit
+code `255`). `--no-reconnect` (or **Auto-reconnect** off in a profile) exits at once instead.
+`Ctrl+]` `r` closes the port and opens it again at any time, e.g. after a driver hiccup.
+
+> **Linux boards:** unplugging the adapter looks like a BREAK to the board's serial console, so
+> the first key typed after it may be taken as a Magic SysRq command (`b` reboots the board).
+> Wait a few seconds before typing, or turn SysRq off (`sysctl kernel.sysrq=0`).
 
 ### Windows Terminal
 
@@ -154,6 +177,7 @@ The connect dialog and the profile dialog have the same fields:
 | Save as profile: Name, Profile ID | The name follows the port (`COM3`) and the ID follows the name (`port-com3`) until you change them: `winserial <ID>` opens the profile. An ID cannot look like a port name (`com3`), so `winserial com3` always means the port |
 | Baud rate, Data bits, Parity, Stop bits, Flow control | Checked in the dialog (e.g. 1.5 stop bits need 5 data bits) |
 | Enter sends, Local echo | What Enter sends (CR, LF, CR LF); line mode for devices that do not echo |
+| Auto-reconnect | Wait for the port to come back when it is lost (on by default) |
 | Highlight sets | Rule sets from `highlight.json`, e.g. `default,kernel` |
 
 - **Connect dialog** (Enter on a port, `--dialog`): **Save as profile** is off, so Name and Profile
@@ -176,7 +200,8 @@ both show the info):
 | `h` or `?` | Help |
 | `f` | Toggle keyword highlighting |
 | `e` | Toggle local echo (line mode: edit a line locally, send it with Enter) |
-| `i` | Port and session info (port name, settings, bytes received and sent) |
+| `i` | Port and session info (port name, settings, auto-reconnect, bytes received and sent) |
+| `r` | Close the port and open it again (while waiting for a lost port: try now) |
 | `x` | Close the port and exit |
 | `Ctrl+]` | Send `Ctrl+]` to the device |
 
@@ -282,7 +307,7 @@ Linux serial console:
 ```text
 src/
   main.cpp          entry point
-  app/              session (port <-> console bridge, Ctrl+] commands), picker flow, open plan, commands
+  app/              session (port <-> console bridge, Ctrl+] commands, reconnect), picker flow, open plan, commands
   cli/              command-line parsing
   config/           profiles.json, history.json, highlight.json, import of the 1.x Registry settings
   console/          console modes, raw input thread, UTF-8 safe output

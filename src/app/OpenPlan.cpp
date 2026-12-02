@@ -37,6 +37,7 @@ OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
         plan.settings = o.settings;
         plan.echo = o.echo;
         plan.enter = o.enter;
+        plan.reconnect = o.reconnect;
         plan.highlight = o.highlight;
         plan.highlightSets = o.highlightSets;
         return plan;
@@ -46,12 +47,15 @@ OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
     plan.settings = profile->settings;
     plan.echo = profile->localEcho;
     plan.enter = profile->enter;
+    plan.reconnect = profile->autoReconnect;
     if (!profile->highlight.empty())
         plan.highlightSets = profile->highlight;
     plan.profileId = profile->id;
     plan.profileName = profile->name;
 
     ApplyGiven(o, plan.settings, plan.echo, plan.enter);
+    if (o.reconnectGiven)
+        plan.reconnect = o.reconnect;
     if (o.highlightGiven)
         plan.highlight = o.highlight;
     if (o.highlightSetsGiven)
@@ -84,6 +88,8 @@ config::Profile ProfileFromOptions(const cli::Options &o, const config::Profile 
     if (p.name.empty())
         p.name = p.id;
     ApplyGiven(o, p.settings, p.localEcho, p.enter);
+    if (o.reconnectGiven)
+        p.autoReconnect = o.reconnect;
     if (o.highlightSetsGiven)
         p.highlight = o.highlightSets;
     return p;

@@ -20,7 +20,7 @@ using nlohmann::json;
 
 const std::set<std::string> kKnownFields = {"id",         "name",     "port",        "baud",      "dataBits",
                                             "parity",     "stopBits", "flowControl", "localEcho", "enter",
-                                            "highlight"};
+                                            "highlight",  "autoReconnect"};
 
 std::string StringOr(const json &j, const char *key, const std::string &fallback)
 {
@@ -189,6 +189,15 @@ ProfileFile ParseProfiles(std::string_view text)
             }
             p.localEcho = j["localEcho"].get<bool>();
         }
+        if (j.contains("autoReconnect"))
+        {
+            if (!j["autoReconnect"].is_boolean())
+            {
+                fail("\"autoReconnect\" must be true or false");
+                continue;
+            }
+            p.autoReconnect = j["autoReconnect"].get<bool>();
+        }
         if (j.contains("enter"))
         {
             auto e = j["enter"].is_string() ? serial::ParseEnterMode(j["enter"].get<std::string>()) : std::nullopt;
@@ -263,6 +272,8 @@ std::string SerializeProfiles(const std::vector<Profile> &profiles)
             j["localEcho"] = true;
         if (p.enter != serial::EnterMode::Cr)
             j["enter"] = serial::ToString(p.enter);
+        if (!p.autoReconnect)
+            j["autoReconnect"] = false;
         if (!p.highlight.empty())
             j["highlight"] = p.highlight;
         if (!p.extraJson.empty())

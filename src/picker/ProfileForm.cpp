@@ -65,6 +65,7 @@ ProfileForm FormFromProfile(const config::Profile &p)
     f.port = p.port;
     f.enter = p.enter;
     f.localEcho = p.localEcho;
+    f.autoReconnect = p.autoReconnect;
     f.highlight = JoinSets(p.highlight);
     f.originalId = p.id;
     return f;
@@ -153,6 +154,7 @@ config::Profile ProfileFromForm(const ProfileForm &f, const config::Profile *ori
     p.settings.flow = f.flow;
     p.enter = f.enter;
     p.localEcho = f.localEcho;
+    p.autoReconnect = f.autoReconnect;
     p.highlight = SplitSets(f.highlight);
     if (p.highlight == std::vector<std::string>{"default"})
         p.highlight.clear(); // the default anyway

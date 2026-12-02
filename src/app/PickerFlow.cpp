@@ -294,7 +294,7 @@ int RunPicker(const cli::Options &flags, bool dialogFirst)
             continue;
         }
         RecordHistory(*plan);
-        return RunSession(io, *link, *plan);
+        return RunSession(io, std::move(link), *plan);
     }
 }
 

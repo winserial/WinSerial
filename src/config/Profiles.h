@@ -21,6 +21,7 @@ struct Profile
     serial::LineSettings settings;
     bool localEcho = false;
     serial::EnterMode enter = serial::EnterMode::Cr;
+    bool autoReconnect = true;          // wait for the port to come back when it is lost
     std::vector<std::string> highlight; // rule sets; empty = "default"
     std::string extraJson;              // fields WinSerial does not know yet, kept when saving
 };

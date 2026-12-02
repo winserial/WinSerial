@@ -16,7 +16,7 @@ IDI_WINSERIAL ICON "../../assets/icons/WinSerial.ico"
 // Ctrl+E (edit) or Ctrl+S (new from a port or a recent entry), and first thing with --dialog
 // (connect). The "Save as profile" check box is off in connect mode (Connect, Cancel) and on in
 // profile mode (Save, Save & Connect, Cancel); see ProfileDialog.cpp.
-IDD_PROFILE DIALOGEX 0, 0, 300, 212
+IDD_PROFILE DIALOGEX 0, 0, 300, 225
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "WinSerial"
@@ -46,15 +46,16 @@ BEGIN
     COMBOBOX        IDC_PF_ENTER, 225, 108, 65, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
     AUTOCHECKBOX    "&Local echo (line mode, for devices that do not echo)", IDC_PF_ECHO, 92, 127, 198, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Auto-reco&nnect (wait for the port to come back when it is lost)", IDC_PF_RECONNECT, 92, 140, 198, 10, WS_TABSTOP
 
-    LTEXT           "&Highlight sets:", IDC_PF_HIGHLIGHT_LABEL, 10, 145, 78, 8, SS_NOTIFY
-    EDITTEXT        IDC_PF_HIGHLIGHT, 92, 143, 198, 13, ES_AUTOHSCROLL | WS_TABSTOP
-    LTEXT           "Rule sets from highlight.json, comma separated (winserial --check-rules lists them).", -1, 92, 159, 198, 16
+    LTEXT           "&Highlight sets:", IDC_PF_HIGHLIGHT_LABEL, 10, 158, 78, 8, SS_NOTIFY
+    EDITTEXT        IDC_PF_HIGHLIGHT, 92, 156, 198, 13, ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "Rule sets from highlight.json, comma separated (winserial --check-rules lists them).", -1, 92, 172, 198, 16
 
-    LTEXT           "", IDC_PF_ERROR, 10, 178, 280, 9
-    PUSHBUTTON      "Sa&ve", IDC_PF_SAVE, 125, 192, 50, 14, WS_TABSTOP
-    DEFPUSHBUTTON   "Save && C&onnect", IDOK, 180, 192, 62, 14, WS_TABSTOP
-    PUSHBUTTON      "Cancel", IDCANCEL, 247, 192, 43, 14, WS_TABSTOP
+    LTEXT           "", IDC_PF_ERROR, 10, 191, 280, 9
+    PUSHBUTTON      "Sa&ve", IDC_PF_SAVE, 125, 205, 50, 14, WS_TABSTOP
+    DEFPUSHBUTTON   "Save && C&onnect", IDOK, 180, 205, 62, 14, WS_TABSTOP
+    PUSHBUTTON      "Cancel", IDCANCEL, 247, 205, 43, 14, WS_TABSTOP
 END
 
 VS_VERSION_INFO VERSIONINFO

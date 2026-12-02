@@ -251,6 +251,7 @@ void Load(HWND dlg, Context &ctx)
     FillCombo(dlg, IDC_PF_FLOW, kFlow, static_cast<int>(f.flow));
     FillCombo(dlg, IDC_PF_ENTER, kEnter, static_cast<int>(f.enter));
     ::CheckDlgButton(dlg, IDC_PF_ECHO, f.localEcho ? BST_CHECKED : BST_UNCHECKED);
+    ::CheckDlgButton(dlg, IDC_PF_RECONNECT, f.autoReconnect ? BST_CHECKED : BST_UNCHECKED);
     SetText(dlg, IDC_PF_HIGHLIGHT, f.highlight);
 
     SetCue(dlg, IDC_PF_NAME, L"e.g. Pi4 console");
@@ -269,6 +270,7 @@ void Read(HWND dlg, ProfileForm &f)
     f.flow = static_cast<serial::FlowControl>(std::max(0, Selection(dlg, IDC_PF_FLOW)));
     f.enter = static_cast<serial::EnterMode>(std::max(0, Selection(dlg, IDC_PF_ENTER)));
     f.localEcho = ::IsDlgButtonChecked(dlg, IDC_PF_ECHO) == BST_CHECKED;
+    f.autoReconnect = ::IsDlgButtonChecked(dlg, IDC_PF_RECONNECT) == BST_CHECKED;
     f.highlight = GetText(dlg, IDC_PF_HIGHLIGHT);
 }
 

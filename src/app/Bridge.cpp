@@ -159,6 +159,9 @@ void Bridge::Execute(Command command)
     case Command::Info:
         WriteLocal(InfoText());
         break;
+    case Command::Reconnect:
+        Finish(End::Reconnect, {});
+        break;
     case Command::Exit:
         Finish(End::UserExit, {});
         break;
@@ -179,6 +182,10 @@ std::string Bridge::InfoText() const
            "Settings: " + options_.settingsText + "\r\n" +
            "Enter sends: " + enter + "\r\n" +
            "Local echo: " + (options_.echo ? "on" : "off") + "\r\n" +
+           "Auto-reconnect: " + (options_.reconnect ? "on" : "off (Ctrl+] r reopens the port)") +
+           (options_.reconnects > 0 ? ", reopened " + std::to_string(options_.reconnects) + " time(s)"
+                                    : std::string()) +
+           "\r\n" +
            "Highlighting: " + (highlighter_.Enabled() ? "on" : "off") +
            (highlighter_.Enabled() && highlighter_.InAltScreen() ? " (paused: full-screen app)" : "") +
            (rules_ ? " (sets: " + SetsText() + ")" : std::string()) + "\r\n" +

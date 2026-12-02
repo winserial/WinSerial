@@ -12,7 +12,8 @@
 #   colors     -> text in the device's own colors with a keyword inside
 #   fullscreen -> a keyword inside the alternate screen (like vi or less), then one after it
 #   echo off   -> stop echoing (echo on: start again)
-#   bye        -> closes the pipe, like a device that was unplugged
+#   bye        -> closes the pipe for good, like a device that was unplugged
+#   reboot     -> closes the pipe, and opens it again 1.5 s later (unplugged and plugged back in)
 #   Ctrl+C     -> prints ^C and a new prompt
 #
 #   pwsh -NoProfile -File tests\e2e\fake-device.ps1 -Pipe winserial-test [-NoEcho] [-Ready <file>]
@@ -24,8 +25,11 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$server = [System.IO.Pipes.NamedPipeServerStream]::new($Pipe, [System.IO.Pipes.PipeDirection]::InOut, 1,
-    [System.IO.Pipes.PipeTransmissionMode]::Byte, [System.IO.Pipes.PipeOptions]::None)
+function New-Server {
+    [System.IO.Pipes.NamedPipeServerStream]::new($Pipe, [System.IO.Pipes.PipeDirection]::InOut, 1,
+        [System.IO.Pipes.PipeTransmissionMode]::Byte, [System.IO.Pipes.PipeOptions]::None)
+}
+$server = New-Server
 if ($Ready) { Set-Content -Path $Ready -Value "ready" }
 $server.WaitForConnection()
 
@@ -73,7 +77,14 @@ $buf = [byte[]]::new(4096)
 try {
     for (;;) {
         $n = $server.Read($buf, 0, $buf.Length)
-        if ($n -le 0) { break } # WinSerial closed the pipe
+        if ($n -le 0) {
+            # WinSerial closed the pipe (Ctrl+] r reopens it; when it exits, the test runner stops us).
+            $server.Disconnect()
+            $server.WaitForConnection()
+            $line.Clear()
+            Send "fake device ready`r`n# "
+            continue
+        }
         for ($i = 0; $i -lt $n; $i++) {
             $b = $buf[$i]
             if ($b -eq 0x03) {
@@ -93,6 +104,15 @@ try {
                     Send "bye`r`n"
                     $server.Dispose()
                     exit 0
+                }
+                if ($text -eq "reboot") {
+                    Send "rebooting`r`n"
+                    $server.Dispose() # gone: opening the pipe fails until it is back
+                    Start-Sleep -Milliseconds 1500
+                    $server = New-Server
+                    $server.WaitForConnection()
+                    Send "fake device ready`r`n# "
+                    break # the rest of this read was for the old connection
                 }
                 Send ((Answer $text $eol) + "# ")
             }

@@ -627,7 +627,20 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
 
 ### M5 — Lab extras (2.1.0)
 
-- [ ] Auto-reconnect (port reappears; same COM or USB match D8), `Ctrl+] r`.
+- [x] Auto-reconnect (port reappears; same COM or USB match D8), `Ctrl+] r` (M5 PR 1):
+      `app/Reconnect` (from WinSSH): on by default, `--reconnect` / `--no-reconnect`, profile
+      `autoReconnect`, dialog check box. After a loss: terminal reset, then the port is tried every
+      second until it opens (Enter / `Ctrl+] r`: now, Esc / `Ctrl+] x`: stop, exit 255); same
+      settings, highlighter and echo state, same tab. D8 without a profile field: the USB VID:PID +
+      serial number seen when the port opened finds it under a new COM number ("COM3 is back as
+      COM7"); adapters without a serial number are only matched by name. `Ctrl+] i` shows the
+      reopen count. Tests: unit (`test_reconnect`), e2e `reconnect` (fake device `reboot`, then
+      `Ctrl+] r`), `reconnect-stop`; `port-lost` runs with `--no-reconnect`.
+- [x] Manual (2026-12-02), FTDI adapter on a Linux board console (COM3), during `journalctl -f`:
+      unplug, replug: "reopened COM3 after 8 s", output goes on in the same tab; unplug, Esc:
+      "stopped waiting for COM3 after 2 s", exit; `--no-reconnect`: exits at once. A first run
+      showed no trace of the ~70 s gap, so the reopened line now says how long the port was gone.
+- [ ] Manual: H4b (adapter back under another COM number) and a board that resets over USB.
 - [ ] Session log, timestamps (`Ctrl+] l`, `Ctrl+] t`), on-connect commands.
 - [ ] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session.
 - **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.
