@@ -598,7 +598,9 @@ Two PRs, like WinSSH's M4.
 - [x] `--wt-install` puts back the picker's stub that 1.x's uninstaller removed (7.2 step 3):
       `AddFragmentStub`, `StateRemembersProfile`; unit tests and e2e `wt-restore-picker`
       (`#! wt-state:` in `run.ps1`).
-- [ ] Manual: upgrade over 1.7.2 on a PC (UAC, 1.x removed, WT menu, PATH), uninstall, reinstall.
+- [x] Manual: upgrade over 1.7.2 on a PC (UAC, 1.x removed, WT menu, PATH), uninstall, reinstall.
+      Declining the 1.x removal stops setup; accepting it removes 1.x and installs 2.x. Found and
+      fixed the hidden picker entry (7.2 step 3).
 - [ ] `v2.0.0-rc1` (`scripts/tag.ps1 -Version 2.0.0-rc1` after this PR is merged).
 
 ### M5 — Lab extras
