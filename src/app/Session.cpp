@@ -155,6 +155,15 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
     // The USB device behind the port, to find it again if it comes back under another number.
     const PortIdentity identity = plan.testPipe.empty() ? IdentityOf(serial::ListPorts(), link->Name()) : PortIdentity{};
     console::InputReader input;
+    auto inbox = std::make_shared<PortSettingsInbox>(); // Ctrl+] p results, across reconnects
+    // A marker in the log; says so when writing it failed (the log is then closed).
+    const auto mark = [&sessionLog](const std::string &text) {
+        if (!sessionLog.IsOn())
+            return;
+        sessionLog.Marker(text);
+        if (const std::string failure = sessionLog.TakeFailure(); !failure.empty())
+            console::PrintError("[winserial] log stopped: " + failure + "\r\n");
+    };
     int reconnects = 0;
     for (;;)
     {
@@ -174,6 +183,7 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
         Bridge bridge(io, *link, output, highlighter, &rules, so);
         bridge.SetSessionLog(&sessionLog);
         bridge.SetTimestamper(&stamper);
+        bridge.SetPortSettingsInbox(inbox);
         // Only on the first connection: after a reconnect the device's console is usually still
         // where it was (a shell, a running command), and typing into it could do harm.
         if (reconnects == 0)
@@ -203,8 +213,7 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
             // The device may have gone away in the middle of a full-screen app or a color.
             console::Print(TerminalResetSequence(highlighter.InAltScreen()));
             console::PrintError("\r\n[winserial] " + bridge.Error() + "\r\n");
-            if (sessionLog.IsOn())
-                sessionLog.Marker(bridge.Error());
+            mark(bridge.Error());
             if (!plan.reconnect)
                 return kExitPortError;
         }
@@ -222,13 +231,11 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
         if (!link)
         {
             console::PrintError("[winserial] stopped waiting for " + name + AfterText(seconds) + "\r\n");
-            if (sessionLog.IsOn())
-                sessionLog.Marker("stopped waiting for " + name + AfterText(seconds));
+            mark("stopped waiting for " + name + AfterText(seconds));
             return kExitPortError;
         }
         ++reconnects;
-        if (sessionLog.IsOn())
-            sessionLog.Marker((note.empty() ? "reopened " + link->Name() : note) + AfterText(seconds));
+        mark((note.empty() ? "reopened " + link->Name() : note) + AfterText(seconds));
         if (plan.profileName.empty())
             console::SetTitle("WinSerial: " + link->Name());
         console::Print("\x1b[36m[winserial] " + (note.empty() ? "reopened " + link->Name() : note) +

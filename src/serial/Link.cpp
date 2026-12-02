@@ -16,9 +16,21 @@ namespace winserial::serial
 namespace
 {
 
+// Windows' text for an error code, in UTF-8. std::system_category().message() returns it in the
+// ANSI code page, which is UTF-8 only through the manifest on Windows 10 1903 and later; the
+// installer also allows 1809 (LTSC 2019), where a localized message would come out garbled.
 std::string SystemMessage(unsigned long code)
 {
-    return std::system_category().message(static_cast<int>(code));
+    wchar_t *buffer = nullptr;
+    const DWORD n = ::FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
+                                         FORMAT_MESSAGE_IGNORE_INSERTS,
+                                     nullptr, code, 0, reinterpret_cast<wchar_t *>(&buffer), 0, nullptr);
+    std::wstring text = n && buffer ? std::wstring(buffer, n) : std::wstring();
+    if (buffer)
+        ::LocalFree(buffer);
+    while (!text.empty() && (text.back() == L'\r' || text.back() == L'\n' || text.back() == L' ' || text.back() == L'.'))
+        text.pop_back();
+    return text.empty() ? "error " + std::to_string(code) : util::WideToUtf8(text);
 }
 
 // Applies the settings to an open COM handle. Returns false and sets *error on failure.
@@ -136,6 +148,8 @@ std::string DescribeLostError(const boost::system::error_code &ec)
             break;
         }
     }
+    if (ec.category() == boost::system::system_category())
+        return SystemMessage(static_cast<unsigned long>(ec.value()));
     return ec.message();
 }
 

@@ -47,6 +47,7 @@ struct PortIdentity
 {
     std::string usbId;  // "0403:6015"
     std::string serial; // "FT12AB34"
+    std::string usbInterface; // "B": the second UART of an FT2232 has the same serial number
     bool Known() const { return !usbId.empty() && !serial.empty(); }
 };
 PortIdentity IdentityOf(const std::vector<serial::PortInfo> &ports, const std::string &portName);

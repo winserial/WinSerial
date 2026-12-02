@@ -299,3 +299,21 @@ TEST_CASE("migration: 1.x Registry settings become the first recent entry", "[pr
     ::RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
     std::filesystem::remove(history);
 }
+
+TEST_CASE("profiles.json: top-level keys are kept when saving", "[profiles]")
+{
+    Profile p;
+    p.id = "pi4";
+    p.port = "COM3";
+    const std::string previous = R"({
+  // a comment (not kept)
+  "$schema": "https://example.invalid/profiles.schema.json",
+  "version": 1,
+  "profiles": []
+})";
+    const std::string text = SerializeProfiles({p}, previous);
+    CHECK(text.find("\"$schema\": \"https://example.invalid/profiles.schema.json\"") != std::string::npos);
+    CHECK(text.find("\"pi4\"") != std::string::npos);
+    CHECK(ParseProfiles(text).profiles.size() == 1);
+    CHECK(SerializeProfiles({p}, "not json").find("$schema") == std::string::npos);
+}

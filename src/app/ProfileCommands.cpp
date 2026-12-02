@@ -109,7 +109,7 @@ int RunDeleteProfile(const cli::Options &options)
     if (!p)
     {
         PrintError("winserial: no profile '" + options.profileId + "' (winserial --list shows them)\n");
-        return 1;
+        return 2; // like opening an unknown profile
     }
     const std::string id = p->id;
     pf.profiles.erase(pf.profiles.begin() + (p - pf.profiles.data()));
