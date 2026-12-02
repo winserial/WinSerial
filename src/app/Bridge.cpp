@@ -49,7 +49,16 @@ struct Bridge::DialogLink
 namespace
 {
 std::atomic<bool> g_portDialogOpen{false}; // one dialog at a time, across reconnects
+
+// "CR", "LF", "CRLF" (Ctrl+] i and the port settings line)
+std::string EnterText(serial::EnterMode mode)
+{
+    std::string text = serial::ToString(mode);
+    for (auto &c : text)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return text;
 }
+} // namespace
 
 Bridge::~Bridge()
 {
@@ -241,9 +250,7 @@ void Bridge::Execute(Command command)
 
 std::string Bridge::InfoText() const
 {
-    std::string enter = serial::ToString(options_.enter);
-    for (auto &c : enter)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    const std::string enter = EnterText(options_.enter);
     return std::string("WinSerial ") + APP_VERSION_FULL + "\r\n" +
            (options_.profileText.empty() ? std::string() : "Profile: " + options_.profileText + "\r\n") +
            "Port: " + options_.portText + "\r\n" +
@@ -411,6 +418,12 @@ void Bridge::OpenPortSettings()
 
 void Bridge::ApplyPortSettings(const picker::PortSettings &p)
 {
+    if (p.settings == options_.settings && p.lines == options_.lines && p.enter == options_.enter &&
+        p.pasteDelayMs == options_.pasteDelayMs)
+    {
+        WriteLocal("[winserial] port settings not changed\r\n");
+        return;
+    }
     std::string error;
     if (!link_.Reconfigure(p.settings, p.lines, &error))
     {
@@ -428,7 +441,7 @@ void Bridge::ApplyPortSettings(const picker::PortSettings &p)
         options_.flushDelay = FlushDelay(p.settings);
     }
     WriteLocal("[winserial] " + link_.Name() + ": " + serial::Describe(p.settings) + ", " +
-               serial::Describe(p.lines, p.settings.flow) + ", Enter sends " + serial::ToString(p.enter) +
+               serial::Describe(p.lines, p.settings.flow) + ", Enter sends " + EnterText(p.enter) +
                ", paste delay " + (p.pasteDelayMs ? std::to_string(p.pasteDelayMs) + " ms" : std::string("off")) +
                "\r\n");
 }
