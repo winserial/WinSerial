@@ -15,6 +15,7 @@ add_executable(winserial_tests
     test_rules.cpp
     test_settings.cpp
     test_utf8.cpp
+    test_wt.cpp
 )
 target_link_libraries(winserial_tests PRIVATE winserial_core Catch2::Catch2WithMain)
 

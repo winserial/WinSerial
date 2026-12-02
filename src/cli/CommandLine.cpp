@@ -112,7 +112,7 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
     bool dialog = false; // --dialog
     bool picker = false; // --picker (tests)
     const char *kOneAction = "use only one of --list-ports, --check-rules, --test-rules, --init-rules, --save, "
-                             "--delete, --list";
+                             "--delete, --list, --wt-install, --wt-uninstall";
 
     for (size_t i = 0; i < args.size(); ++i)
     {
@@ -133,12 +133,15 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             special = Action::ShowHelp;
         else if (a == "-V" || a == "--version")
             special = Action::ShowVersion;
-        else if (a == "--list-ports" || a == "--check-rules" || a == "--init-rules" || a == "--list")
+        else if (a == "--list-ports" || a == "--check-rules" || a == "--init-rules" || a == "--list" ||
+                 a == "--wt-install" || a == "--wt-uninstall")
         {
-            const Action act = a == "--list-ports"    ? Action::ListPorts
-                               : a == "--check-rules" ? Action::CheckRules
-                               : a == "--init-rules"  ? Action::InitRules
-                                                      : Action::ListProfiles;
+            const Action act = a == "--list-ports"     ? Action::ListPorts
+                               : a == "--check-rules"  ? Action::CheckRules
+                               : a == "--init-rules"   ? Action::InitRules
+                               : a == "--wt-install"   ? Action::WtInstall
+                               : a == "--wt-uninstall" ? Action::WtUninstall
+                                                       : Action::ListProfiles;
             if (!setSpecial(act))
                 return Fail(kOneAction);
         }
@@ -334,7 +337,7 @@ std::string UsageText()
 {
     return "Usage:\n"
            "  winserial                        Choose a profile, a port or a recent connection\n"
-           "  winserial --dialog               Start with the profile dialog (as WinSerial 1.x)\n"
+           "  winserial --dialog               Start with the connect dialog (as WinSerial 1.x)\n"
            "  winserial [options] COM5[:baud[:frame]]\n"
            "                                   Open a port, e.g. COM5, COM5:115200, COM5:9600:7E1\n"
            "  winserial [options] <profile>    Open a saved profile; options override its values\n"
@@ -358,6 +361,11 @@ std::string UsageText()
            "                                   Save a port and its settings as a profile\n"
            "  winserial --list                 List profiles and recent connections\n"
            "  winserial --delete <id>          Delete a profile\n"
+           "\n"
+           "Windows Terminal:\n"
+           "  winserial --wt-install           Add WinSerial and your profiles to the Windows Terminal menu\n"
+           "                                   (kept up to date when profiles change)\n"
+           "  winserial --wt-uninstall         Remove them again\n"
            "\n"
            "Highlight rules (%APPDATA%\\WinSerial\\highlight.json, reloaded during a session):\n"
            "  winserial --init-rules             Create a commented starter file\n"
