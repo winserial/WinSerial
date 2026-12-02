@@ -617,7 +617,11 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
 - [x] Demo GIF (`assets/screenshots/WinSerial-Demo.gif`, recorded on rc1): Windows Terminal menu →
       picker → connect dialog → highlighted `ifconfig` on a Linux board → a profile from the menu.
       59 s, 991x684 at 10 fps, 64 colors: 1.6 MB (the recording was 32 MB).
-- [ ] Run `docs/release-checklist.md` on `v2.0.0-rc1` (or a later candidate) and record it here.
+- [x] Run `docs/release-checklist.md` on `v2.0.0-rc1` (or a later candidate) and record it here.
+      2026-12-02, rc1 from GitHub: H1–H6 and I1–I6 pass. H4 on a Linux board printed
+      `sysrq: HELP` after the replug: the unplug looks like a BREAK to the board's console and the
+      first Enter became a SysRq key (kernel behavior; WinSerial sends no BREAK). Noted in the
+      checklist.
 - [ ] `v2.0.0`.
 
 ### M5 — Lab extras (2.1.0)
