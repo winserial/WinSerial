@@ -65,12 +65,17 @@ namespace
 
 // Opens the plan's port again after it was lost, trying every second until it opens or the user
 // stops (Esc). A USB adapter that comes back under another COM number is found by its serial
-// number. Returns nullptr when the user stopped; `plan.port` follows a moved port.
+// number. Returns nullptr when the user stopped; `plan.port` follows a moved port. `*seconds` is
+// how long it took (whole seconds).
 std::unique_ptr<serial::Link> Reopen(boost::asio::io_context &io, OpenPlan &plan, const PortIdentity &identity,
-                                     std::string *note)
+                                     std::string *note, int *seconds)
 {
     const std::string label = plan.testPipe.empty() ? plan.port : "pipe:" + plan.testPipe;
     const auto start = std::chrono::steady_clock::now();
+    const auto elapsed = [&] {
+        return static_cast<int>(
+            std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count());
+    };
     bool waited = false;
     for (;;)
     {
@@ -90,17 +95,17 @@ std::unique_ptr<serial::Link> Reopen(boost::asio::io_context &io, OpenPlan &plan
                 }
             }
         }
+        *seconds = elapsed();
         if (link)
         {
             if (waited)
-                console::Print("\r\x1b[K");
+                console::Print("\r\x1b[K"); // the waiting line; the reopened line says how long it took
             return link;
         }
-        const auto seconds = static_cast<int>(
-            std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count());
         waited = true;
-        if (WaitBeforeRetry(WaitingText(label, seconds, error), kRetryIntervalMs) == WaitChoice::Stop)
+        if (WaitBeforeRetry(WaitingText(label, *seconds, error), kRetryIntervalMs) == WaitChoice::Stop)
         {
+            *seconds = elapsed();
             console::Print("\r\x1b[K");
             return nullptr;
         }
@@ -172,17 +177,19 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
         highlighter.Reset();
 
         std::string note;
-        link = Reopen(io, plan, identity, &note);
+        int seconds = 0;
+        link = Reopen(io, plan, identity, &note, &seconds);
         if (!link)
         {
-            console::PrintError("[winserial] stopped waiting for " + name + "\r\n");
+            console::PrintError("[winserial] stopped waiting for " + name + AfterText(seconds) + "\r\n");
             return kExitPortError;
         }
         ++reconnects;
         if (plan.profileName.empty())
             console::SetTitle("WinSerial: " + link->Name());
         console::Print("\x1b[36m[winserial] " + (note.empty() ? "reopened " + link->Name() : note) +
-                       (plan.testPipe.empty() ? " (" + settings + ")" : std::string()) + "\x1b[0m\r\n");
+                       AfterText(seconds) + (plan.testPipe.empty() ? " (" + settings + ")" : std::string()) +
+                       "\x1b[0m\r\n");
     }
 }
 

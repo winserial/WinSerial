@@ -6,7 +6,9 @@ send reboot\r
 expect rebooting
 expect connection to pipe:
 expect waiting for pipe:
+# The waiting line is erased; the reopened line says how long it took (the device is back after 1.5 s).
 expect reopened pipe:
+expect after
 expect fake device ready
 send hello\r
 expect world

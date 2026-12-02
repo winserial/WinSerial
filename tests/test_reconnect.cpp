@@ -53,6 +53,9 @@ TEST_CASE("WaitingText and TerminalResetSequence", "[reconnect]")
           "[winserial] waiting for COM3 (12 s) - Enter: try now, Esc: stop - COM3 does not exist");
     CHECK(app::WaitingText("COM3", 0, "") == "[winserial] waiting for COM3 (0 s) - Enter: try now, Esc: stop");
 
+    CHECK(app::AfterText(68) == " after 68 s");
+    CHECK(app::AfterText(0).empty());
+
     CHECK(app::FitWidth("abcdef", 6) == "abcdef");
     CHECK(app::FitWidth("abcdefgh", 6) == "abc...");
     CHECK(app::FitWidth("\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9", 4) == "\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9"); // 8 bytes, 4 columns

@@ -28,6 +28,10 @@ WaitChoice WaitBeforeRetry(const std::string &status, int milliseconds);
 // The waiting line: "[winserial] waiting for COM3 (12 s) - Enter: try now, Esc: stop - COM3 does not exist"
 std::string WaitingText(const std::string &port, int seconds, const std::string &reason);
 
+// " after 68 s" for the reopened and stopped lines (the waiting line itself is erased); empty under
+// a second, e.g. after Ctrl+] r on a port that opened at once.
+std::string AfterText(int seconds);
+
 // `text` cut to at most `columns` characters, ending in "..." when cut.
 std::string FitWidth(const std::string &text, int columns);
 

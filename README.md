@@ -95,10 +95,11 @@ WinSerial waits for it to come back and opens it again with the same settings, i
 ```text
 [winserial] connection to COM3 lost: the device was unplugged or the port was closed
 [winserial] waiting for COM3 (4 s) - Enter: try now, Esc: stop - COM3 does not exist
-[winserial] reopened COM3 (115200 8N1)
+[winserial] reopened COM3 after 6 s (115200 8N1)
 ```
 
-The port is tried every second. A USB adapter with a serial number (e.g. FTDI) that comes back
+The port is tried every second; the waiting line is replaced by the reopened one, which says how
+long the port was gone. A USB adapter with a serial number (e.g. FTDI) that comes back
 under another COM number is found there (`COM3 is back as COM7`). **Esc** stops waiting (exit
 code `255`). `--no-reconnect` (or **Auto-reconnect** off in a profile) exits at once instead.
 `Ctrl+]` `r` closes the port and opens it again at any time, e.g. after a driver hiccup.

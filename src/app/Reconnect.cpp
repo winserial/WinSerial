@@ -27,6 +27,11 @@ bool SameText(const std::string &a, const std::string &b)
 
 } // namespace
 
+std::string AfterText(int seconds)
+{
+    return seconds > 0 ? " after " + std::to_string(seconds) + " s" : std::string();
+}
+
 std::string FitWidth(const std::string &text, int columns)
 {
     if (columns <= 0)
