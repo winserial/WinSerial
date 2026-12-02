@@ -265,3 +265,70 @@ TEST_CASE("StateRemembersProfile reads generatedProfiles", "[wt]")
     CHECK_FALSE(wt::StateRemembersProfile("", "{aaaa}"));
     CHECK_FALSE(wt::StateRemembersProfile("[]", "{aaaa}"));
 }
+
+TEST_CASE("SyncStubNames sets the names of WinSerial's stubs, also ones the user renamed", "[wt]")
+{
+    const std::string settings = R"({
+    // comment
+    "profiles": {
+        "list": [
+            { "guid": "{AAAA}", "hidden": false, "name": "WinSerial: CB2-E13F8", "source": "WinSerial" },
+            { "guid": "{bbbb}", "hidden": true, "name": "renamed in Terminal", "source": "WinSerial" },
+            { "guid": "{cccc}", "name": "WinSerial: right", "source": "WinSerial" },
+            { "guid": "{dddd}", "name": "WinSerial: deleted profile", "source": "WinSerial" },
+            { "guid": "{aaaa}", "name": "other source", "source": "Windows.Terminal.Wsl" },
+            { "guid": "{eeee}", "hidden": false, "source": "WinSerial" },
+            { "commandline": "cmd.exe", "guid": "{aaaa}", "name": "user's entry" }
+        ]
+    }
+})";
+    const std::vector<std::pair<std::string, std::string>> names = {
+        {"{aaaa}", "WinSerial: CB2"},
+        {"{BBBB}", "WinSerial: \"lab\" \\ 2"},
+        {"{cccc}", "WinSerial: right"},
+        {"{eeee}", "WinSerial: no name"},
+    };
+    const auto r = wt::SyncStubNames(settings, names);
+    REQUIRE(r.ok);
+    CHECK(r.removed == 2);
+    const auto j = json::parse(r.text, nullptr, true, true);
+    const auto &list = j["profiles"]["list"];
+    CHECK(list[0]["name"] == "WinSerial: CB2");
+    CHECK(list[1]["name"] == "WinSerial: \"lab\" \\ 2");
+    CHECK(list[1]["hidden"] == true); // only the name changes
+    CHECK(list[2]["name"] == "WinSerial: right");
+    CHECK(list[3]["name"] == "WinSerial: deleted profile");
+    CHECK(list[4]["name"] == "other source");
+    CHECK_FALSE(list[5].contains("name"));
+    CHECK(list[6]["name"] == "user's entry");
+    CHECK(r.text.find("// comment") != std::string::npos);
+    // Only the two names changed, in place.
+    std::string expected = settings;
+    expected.replace(expected.find("\"WinSerial: CB2-E13F8\""), 22, "\"WinSerial: CB2\"");
+    expected.replace(expected.find("\"renamed in Terminal\""), 21, R"("WinSerial: \"lab\" \\ 2")");
+    CHECK(r.text == expected);
+
+    // Running it again changes nothing.
+    const auto again = wt::SyncStubNames(r.text, names);
+    REQUIRE(again.ok);
+    CHECK(again.removed == 0);
+    CHECK(again.text == r.text);
+}
+
+TEST_CASE("SyncStubNames: no list, older array, invalid", "[wt]")
+{
+    const std::vector<std::pair<std::string, std::string>> names = {{"{g}", "WinSerial: new"}};
+    const auto none = wt::SyncStubNames(R"({"profiles": {}})", names);
+    REQUIRE(none.ok);
+    CHECK(none.removed == 0);
+
+    const auto older = wt::SyncStubNames(
+        "\xEF\xBB\xBF{\r\n  \"profiles\": [\r\n    {\"guid\": \"{g}\", \"name\": \"old\", \"source\": \"WinSerial\"}\r\n  ]\r\n}\r\n",
+        names);
+    REQUIRE(older.ok);
+    CHECK(older.removed == 1);
+    CHECK(older.text == "\xEF\xBB\xBF{\r\n  \"profiles\": [\r\n    {\"guid\": \"{g}\", \"name\": \"WinSerial: new\", "
+                        "\"source\": \"WinSerial\"}\r\n  ]\r\n}\r\n");
+
+    CHECK_FALSE(wt::SyncStubNames(R"({"profiles": )", names).ok);
+}

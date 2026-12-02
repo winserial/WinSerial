@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Windows Terminal integration through a JSON fragment (from WinSSH): one "WinSerial" profile
 // (opens the picker) plus one WT profile per WinSerial profile, so they show up in the WT menu.
-// settings.json is never edited for this; see wt/LegacyProfile for the one-time 1.x cleanup.
+// settings.json only gets the names of Terminal's own stubs kept in step (see SyncIfInstalled) and
+// the one-time 1.x cleanup (wt/LegacyProfile).
 // https://learn.microsoft.com/windows/terminal/json-fragment-extensions
 #pragma once
 
@@ -27,6 +28,9 @@ std::string ProfileGuid(std::string_view profileId);
 std::filesystem::path FragmentDir();
 std::filesystem::path FragmentPath(); // ...\winserial.json
 
+// Name of the WT entry for a profile: "WinSerial: <name, or id when it has none>".
+std::string EntryName(const config::Profile &profile);
+
 // Fragment JSON for the given profiles, launching `exePath`.
 std::string BuildFragment(const std::vector<config::Profile> &profiles, const std::filesystem::path &exePath);
 
@@ -39,7 +43,9 @@ bool RemoveFragment(std::string *error);
 bool IsInstalled();
 
 // After profiles change: rewrites the fragment only if it is installed (--wt-install or the
-// installer). Returns an error message, or empty.
+// installer), and sets the names of Terminal's stubs in settings.json to the fragment's names
+// (wt::SyncStubNamesInSettings; a renamed profile would keep its old name in the menu otherwise).
+// Returns an error message, or empty.
 std::string SyncIfInstalled(const std::vector<config::Profile> &profiles);
 
 } // namespace winserial::wt

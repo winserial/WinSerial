@@ -180,6 +180,20 @@ int RunWtInstall()
             Print("  (backup: " + PathText(c.backup) + ")\n");
         }
     }
+
+    // Terminal keeps the name an entry had when it first saw it; set them all to WinSerial's names.
+    for (const auto &s : wt::SyncStubNamesInSettings(pf.profiles))
+    {
+        if (!s.error.empty())
+        {
+            ++failed;
+            PrintError("winserial: " + PathText(s.path) + ": " + s.error +
+                       "\n  Rename the WinSerial entries in Windows Terminal's settings by hand.\n");
+        }
+        else
+            Print("Updated " + std::to_string(s.renamed) + " WinSerial entry name(s) in " + PathText(s.path) +
+                  "\n  (backup: " + PathText(s.backup) + ")\n");
+    }
     Print("Open a new Windows Terminal window to see them in the menu.\n"
           "They update automatically when you add, change or delete WinSerial profiles.\n");
     return failed ? 1 : 0;

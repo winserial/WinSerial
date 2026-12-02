@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -332,6 +333,13 @@ std::string JsonString(std::string_view s)
     std::string out = "\"";
     for (char c : s)
     {
+        if (static_cast<unsigned char>(c) < 0x20)
+        {
+            char buf[8];
+            std::snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned>(c));
+            out += buf;
+            continue;
+        }
         if (c == '"' || c == '\\')
             out += '\\';
         out += c;
@@ -466,6 +474,52 @@ LegacyRemoval AddFragmentStub(std::string_view settingsJson, std::string_view gu
     return r;
 }
 
+LegacyRemoval SyncStubNames(std::string_view settingsJson,
+                            const std::vector<std::pair<std::string, std::string>> &names)
+{
+    LegacyRemoval r;
+    Parser parser(settingsJson);
+    const auto root = parser.ParseDocument();
+    if (!root)
+    {
+        r.error = "not valid JSON (" + parser.Error() + ")";
+        return r;
+    }
+    r.ok = true;
+    r.text = std::string(settingsJson);
+    const Node *list = ProfileList(*root);
+    if (!list)
+        return r;
+
+    // Byte ranges of the name strings to replace, in file order.
+    std::vector<std::pair<const Node *, const std::string *>> edits;
+    for (const auto &item : list->items)
+    {
+        if (item.kind != Node::Kind::Object)
+            continue;
+        const Node *source = item.Member("source");
+        const Node *guid = item.Member("guid");
+        const Node *name = item.Member("name");
+        if (!source || source->kind != Node::Kind::String || source->string != "WinSerial" || !guid ||
+            guid->kind != Node::Kind::String || !name || name->kind != Node::Kind::String)
+            continue;
+        const std::string g = Lower(guid->string);
+        for (const auto &[wantedGuid, wantedName] : names)
+        {
+            if (Lower(wantedGuid) == g)
+            {
+                if (name->string != wantedName)
+                    edits.emplace_back(name, &wantedName);
+                break;
+            }
+        }
+    }
+    for (auto it = edits.rbegin(); it != edits.rend(); ++it)
+        r.text.replace(it->first->begin, it->first->end - it->first->begin, JsonString(*it->second));
+    r.removed = static_cast<int>(edits.size());
+    return r;
+}
+
 bool StateRemembersProfile(std::string_view stateJson, std::string_view guid)
 {
     Parser parser(stateJson);
@@ -570,6 +624,46 @@ std::vector<LegacyCleanup> RemoveLegacyProfilesFromSettings()
             c.restoredPicker = restore;
         }
         results.push_back(c);
+    }
+    return results;
+}
+
+std::vector<StubSync> SyncStubNamesInSettings(const std::vector<config::Profile> &profiles)
+{
+    std::vector<std::pair<std::string, std::string>> names;
+    names.emplace_back(ProfileGuid(""), "WinSerial");
+    for (const auto &p : profiles)
+        names.emplace_back(ProfileGuid(p.id), EntryName(p));
+
+    std::vector<StubSync> results;
+    for (const auto &path : SettingsPaths())
+    {
+        const auto bytes = ReadBytes(path);
+        if (!bytes)
+            continue; // no Terminal settings yet: Terminal writes its stubs with the new names
+        StubSync s;
+        s.path = path;
+        const LegacyRemoval r = SyncStubNames(*bytes, names);
+        if (!r.ok)
+        {
+            // Terminal itself would not load such a file; report it, change nothing.
+            s.error = r.error + "; it was not changed";
+            results.push_back(s);
+            continue;
+        }
+        if (r.removed == 0)
+            continue;
+        s.backup = path;
+        s.backup += L".winserial.bak";
+        std::string error;
+        if (!config::WriteTextFileAtomic(s.backup, *bytes, &error))
+            s.error = "cannot write the backup " + util::WideToUtf8(s.backup.wstring()) + ": " + error +
+                      "; the file was not changed";
+        else if (!config::WriteTextFileAtomic(path, r.text, &error))
+            s.error = error;
+        else
+            s.renamed = r.removed;
+        results.push_back(s);
     }
     return results;
 }

@@ -133,7 +133,16 @@ winserial --wt-uninstall    # remove them
 (`%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\WinSerial\winserial.json`): a **WinSerial**
 entry that opens the picker, and a **WinSerial: &lt;name&gt;** entry for each profile, which
 follows your profiles when you save or delete them (a profile can set its tab color, see
-[docs/profiles.md](docs/profiles.md)). Open a new Windows Terminal window to see them. Windows Terminal's `settings.json` is not changed, except once: the **WinSerial** entry
+[docs/profiles.md](docs/profiles.md)). Open a new Windows Terminal window to see them.
+
+Windows Terminal remembers each entry's name in its `settings.json` the first time it sees it, and
+that copy wins over the fragment. So when you rename a profile, WinSerial also sets that name in
+`settings.json` (only the names of WinSerial's own entries; a backup is saved next to it as
+`settings.json.winserial.bak`). A name you change in Windows Terminal's settings is replaced by
+WinSerial's name the next time you save a profile; rename profiles in WinSerial instead. Running
+`--wt-install` again fixes names that are already out of step.
+
+Apart from those names, `settings.json` is changed only once: the **WinSerial** entry
 that WinSerial 1.x added there is removed (only that entry; a backup is saved next to it as
 `settings.json.winserial-1x.bak`), so the menu does not show WinSerial twice. If 1.x's
 uninstaller also removed the line Windows Terminal keeps for the new **WinSerial** entry (Windows

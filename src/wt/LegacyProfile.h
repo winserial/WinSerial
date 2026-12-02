@@ -6,11 +6,17 @@
 // Only objects in "profiles"."list" (or a "profiles" array) whose "name" is exactly "WinSerial" and
 // whose "commandline" runs a WinSerial.exe are removed. The rest of the file is kept byte for byte
 // (comments, formatting, order): the object is cut out of the text, not re-serialized.
+//
+// Also the other changes WinSerial makes to settings.json, with the same text surgery: putting back
+// the picker's stub, and keeping the names of Terminal's stubs for WinSerial entries in step.
 #pragma once
+
+#include "config/Profiles.h"
 
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace winserial::wt
@@ -53,5 +59,28 @@ struct LegacyCleanup
 // (Terminal would hide the picker for good otherwise). A file is only rewritten when something
 // changed, after a backup next to it (settings.json.winserial-1x.bak).
 std::vector<LegacyCleanup> RemoveLegacyProfilesFromSettings();
+
+// Windows Terminal copies a fragment profile's name into its stub in settings.json ({"guid",
+// "hidden", "name", "source": "WinSerial"}) the first time it sees it, and from then on the stub's
+// name wins over the fragment's. So a renamed WinSerial profile would keep its old name in the menu.
+//
+// Sets "name" of every stub with "source": "WinSerial" whose guid (any case) is in `names` to the
+// name given there, also when the user renamed it in Terminal: WinSerial's name always wins. Stubs
+// without a "name" and other entries are left alone; nothing is added. removed = names changed.
+LegacyRemoval SyncStubNames(std::string_view settingsJson,
+                            const std::vector<std::pair<std::string, std::string>> &names);
+
+struct StubSync
+{
+    std::filesystem::path path;
+    int renamed = 0;
+    std::filesystem::path backup; // copy of the file before the change
+    std::string error;
+};
+
+// SyncStubNames for the picker and these profiles (names as in the fragment) in every settings.json
+// found. A file is only rewritten when a name changed, after a backup next to it
+// (settings.json.winserial.bak). Files without a change are not listed.
+std::vector<StubSync> SyncStubNamesInSettings(const std::vector<config::Profile> &profiles);
 
 } // namespace winserial::wt

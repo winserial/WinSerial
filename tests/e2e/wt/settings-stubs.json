@@ -1,0 +1,30 @@
+// Windows Terminal settings.json with the stubs it wrote for WinSerial's fragment profiles, still
+// with the names they had when Terminal first saw them
+{
+    "$schema": "https://aka.ms/terminal-profiles-schema",
+    "defaultProfile": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+    "profiles":
+    {
+        "defaults": {},
+        "list":
+        [
+            {
+                "commandline": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+                "name": "Windows PowerShell"
+            },
+            {
+                "guid": "{dabe2aaf-879d-5b45-b45d-58a8d16bc319}",
+                "hidden": false,
+                "name": "WinSerial",
+                "source": "WinSerial"
+            },
+            {
+                "guid": "{e90f51ae-68fc-58de-bf73-f4b8b2d98cc1}",
+                "hidden": false,
+                "name": "WinSerial: Pi4-old-name",
+                "source": "WinSerial"
+            }
+        ]
+    }
+}
