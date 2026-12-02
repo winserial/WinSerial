@@ -6,6 +6,8 @@
 #include "config/Profiles.h"
 #include "console/Console.h"
 #include "util/Utf8.h"
+#include "wt/Fragment.h"
+#include "wt/LegacyProfile.h"
 
 namespace winserial::app
 {
@@ -47,6 +49,9 @@ bool Save(const std::vector<config::Profile> &profiles)
         PrintError("winserial: " + error + "\n");
         return false;
     }
+    // The Windows Terminal menu follows the profiles (only after --wt-install); not fatal.
+    if (const std::string wtError = wt::SyncIfInstalled(profiles); !wtError.empty())
+        PrintError("winserial: " + wtError + "\n");
     return true;
 }
 
@@ -138,6 +143,54 @@ int RunListProfiles()
               (r.profileId.empty() ? "" : "profile " + r.profileId) + (r.localEcho ? "  local echo" : "") + "\n");
     }
     return pf.errors.empty() ? 0 : 1;
+}
+
+int RunWtInstall()
+{
+    const auto pf = config::LoadProfiles(config::ProfilesPath());
+    for (const auto &e : pf.errors)
+        PrintError("winserial: profiles.json: " + e + " (profile skipped)\n");
+    std::string error;
+    if (!wt::WriteFragment(pf.profiles, &error))
+    {
+        PrintError("winserial: " + error + "\n");
+        return 1;
+    }
+    Print("Windows Terminal profiles written to " + PathText(wt::FragmentPath()) + "\n" + "  WinSerial" +
+          (pf.profiles.empty() ? "" : " + " + std::to_string(pf.profiles.size()) + " profile(s)") +
+          ", started with " + PathText(wt::CurrentExePath()) + "\n");
+
+    // The entry WinSerial 1.x added to settings.json would show up as a second "WinSerial".
+    int failed = 0;
+    for (const auto &c : wt::RemoveLegacyProfilesFromSettings())
+    {
+        if (!c.error.empty())
+        {
+            ++failed;
+            PrintError("winserial: " + PathText(c.path) + ": " + c.error +
+                       "\n  Remove the old \"WinSerial\" profile in Windows Terminal's settings by hand.\n");
+        }
+        else
+            Print("Removed the WinSerial 1.x profile from " + PathText(c.path) + "\n  (backup: " +
+                  PathText(c.backup) + ")\n");
+    }
+    Print("Open a new Windows Terminal window to see them in the menu.\n"
+          "They update automatically when you add, change or delete WinSerial profiles.\n");
+    return failed ? 1 : 0;
+}
+
+int RunWtUninstall()
+{
+    const bool was = wt::IsInstalled();
+    std::string error;
+    if (!wt::RemoveFragment(&error))
+    {
+        PrintError("winserial: " + error + "\n");
+        return 1;
+    }
+    Print(was ? "Removed the WinSerial profiles from Windows Terminal.\n"
+              : "WinSerial was not added to Windows Terminal.\n");
+    return 0;
 }
 
 } // namespace winserial::app

@@ -12,6 +12,9 @@
 #   #! config: tests\e2e\rules\custom.json  copied as highlight.json into the test's settings folder
 #   #! before: --save e2e COM9 --echo       run WinSerial with these arguments first (must succeed);
 #                                           may be repeated
+#   #! wt-settings: tests\e2e\wt\x.json     copied as the test's Windows Terminal settings.json
+# Windows Terminal files go to build\e2e\<name>-wt (WINSERIAL_WT_FRAGMENTS_DIR = ${WT}\Fragments,
+# WINSERIAL_WT_SETTINGS = ${WT}\settings.json), so tests never change the real Windows Terminal.
 # WinSerial uses its own settings folder per script (WINSERIAL_CONFIG_DIR = build\e2e\<name>-config,
 # emptied first), so your own highlight.json never affects a test; scripts can use ${CONFIG}.
 # CTest runs every script in tests\e2e (tests\CMakeLists.txt).
@@ -47,7 +50,16 @@ $configDir = Join-Path $work "$name-config"
 Remove-Item -Recurse -Force $configDir -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $configDir | Out-Null
 
-$scriptText = (Get-Content -Raw -Path (Resolve-Path $Script)).Replace('${CONFIG}', $configDir)
+# Windows Terminal files of this script (never the real ones): ${WT}\Fragments, ${WT}\settings.json.
+$wtDir = Join-Path $work "$name-wt"
+Remove-Item -Recurse -Force $wtDir -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $wtDir | Out-Null
+$oldWtFragments = $env:WINSERIAL_WT_FRAGMENTS_DIR
+$oldWtSettings = $env:WINSERIAL_WT_SETTINGS
+$env:WINSERIAL_WT_FRAGMENTS_DIR = Join-Path $wtDir "Fragments"
+$env:WINSERIAL_WT_SETTINGS = Join-Path $wtDir "settings.json"
+
+$scriptText = (Get-Content -Raw -Path (Resolve-Path $Script)).Replace('${CONFIG}', $configDir).Replace('${WT}', $wtDir)
 $scriptPath = Join-Path $work "$name.script.txt"
 Set-Content -Path $scriptPath -Value $scriptText -Encoding utf8NoBOM -NoNewline
 
@@ -61,6 +73,7 @@ foreach ($l in ($scriptText -split "`r?`n")) {
     elseif ($l -match '^#!\s*device:\s*(.*)$') { $deviceArgs = @($Matches[1] -split '\s+' | Where-Object { $_ }) }
     elseif ($l -match '^#!\s*no-device') { $useDevice = $false }
     elseif ($l -match '^#!\s*config:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) (Join-Path $configDir "highlight.json") }
+    elseif ($l -match '^#!\s*wt-settings:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) $env:WINSERIAL_WT_SETTINGS }
 }
 if ($Port) {
     $useDevice = $false
@@ -106,6 +119,8 @@ try {
 }
 finally {
     if ($device -and -not $device.HasExited) { Stop-Process -Id $device.Id -Force -ErrorAction SilentlyContinue }
+    $env:WINSERIAL_WT_FRAGMENTS_DIR = $oldWtFragments
+    $env:WINSERIAL_WT_SETTINGS = $oldWtSettings
 }
 Write-Host "Raw output saved to $log"
 exit $code

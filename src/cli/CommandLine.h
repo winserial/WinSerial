@@ -14,7 +14,7 @@ namespace winserial::cli
 enum class Action
 {
     Picker,        // no port or profile: the picker (profiles, ports, recent)
-    Dialog,        // --dialog: the profile dialog first, as WinSerial 1.x started
+    Dialog,        // --dialog: the connect dialog first, as WinSerial 1.x started
     Connect,       // a port, a profile, or --test-pipe
     ListPorts,     // --list-ports
     ShowHelp,
@@ -25,6 +25,8 @@ enum class Action
     SaveProfile,   // --save <id> COM5 [options]
     DeleteProfile, // --delete <id>
     ListProfiles,  // --list
+    WtInstall,     // --wt-install: Windows Terminal entries (fragment)
+    WtUninstall,   // --wt-uninstall
 };
 
 struct Options

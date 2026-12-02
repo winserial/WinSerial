@@ -117,6 +117,10 @@ int Run(int argc, wchar_t *argv[])
         return RunDeleteProfile(o);
     case Action::ListProfiles:
         return RunListProfiles();
+    case Action::WtInstall:
+        return RunWtInstall();
+    case Action::WtUninstall:
+        return RunWtUninstall();
     }
     return kExitError;
 }

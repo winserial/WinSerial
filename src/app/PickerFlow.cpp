@@ -11,6 +11,7 @@
 #include "picker/ProfileForm.h"
 #include "serial/Link.h"
 #include "serial/PortList.h"
+#include "wt/Fragment.h"
 
 #include <windows.h>
 
@@ -77,6 +78,14 @@ picker::ProfileForm FirstForm(const std::vector<config::RecentEntry> &recent,
     return picker::FormFromPort(ports.empty() ? std::string("COM1") : ports.front().name, {}, existing);
 }
 
+// The Windows Terminal menu follows the profiles (only after --wt-install). A problem is added to
+// the status message; the profile itself is saved.
+std::string SyncTerminal(const std::vector<config::Profile> &profiles)
+{
+    const std::string error = wt::SyncIfInstalled(profiles);
+    return error.empty() ? std::string() : " But " + error + ".";
+}
+
 // Saves the dialog's profile. Returns a status message; `saved` is the profile as written.
 std::string SaveFromForm(const picker::ProfileForm &form, config::Profile &saved)
 {
@@ -93,7 +102,7 @@ std::string SaveFromForm(const picker::ProfileForm &form, config::Profile &saved
     std::string error;
     if (!config::SaveProfiles(config::ProfilesPath(), pf.profiles, &error))
         return "Could not save: " + error;
-    return "Saved profile '" + saved.id + "'.";
+    return "Saved profile '" + saved.id + "'." + SyncTerminal(pf.profiles);
 }
 
 std::string DeleteProfile(const std::string &id)
@@ -110,7 +119,7 @@ std::string DeleteProfile(const std::string &id)
     std::string error;
     if (!config::SaveProfiles(config::ProfilesPath(), pf.profiles, &error))
         return "Could not delete: " + error;
-    return "Deleted profile '" + name + "'.";
+    return "Deleted profile '" + name + "'." + SyncTerminal(pf.profiles);
 }
 
 } // namespace

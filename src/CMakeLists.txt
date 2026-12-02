@@ -63,6 +63,10 @@ add_library(winserial_core STATIC
     util/Paths.h
     util/Utf8.cpp
     util/Utf8.h
+    wt/Fragment.cpp
+    wt/Fragment.h
+    wt/LegacyProfile.cpp
+    wt/LegacyProfile.h
 )
 target_include_directories(winserial_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"

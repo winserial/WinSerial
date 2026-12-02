@@ -1,0 +1,15 @@
+#! before: --save pi4 COM3 --name Pi4-console
+#! wt-settings: tests\e2e\wt\settings-1x.json
+#! args: --wt-install
+#! no-device
+# --wt-install writes the fragment (the picker + one entry per profile) and removes the profile
+# WinSerial 1.x added to settings.json, after a backup; other entries stay.
+expect Windows Terminal profiles written to
+expect Removed the WinSerial 1.x profile
+exit 0
+expect-file ${WT}/Fragments/winserial.json "name": "WinSerial"
+expect-file ${WT}/Fragments/winserial.json "name": "WinSerial: Pi4-console"
+reject-file ${WT}/settings.json 0989c721
+expect-file ${WT}/settings.json "name": "WinSerial-dev"
+expect-file ${WT}/settings.json "name": "Windows PowerShell"
+expect-file ${WT}/settings.json.winserial-1x.bak 0989c721
