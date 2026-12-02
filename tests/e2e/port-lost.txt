@@ -1,0 +1,9 @@
+#! args: --test-pipe ${PIPE}
+# The device goes away (unplugged USB adapter): WinSerial says so and exits with 255 instead of
+# hanging (docs/PLAN.md, B1).
+expect fake device ready
+send bye\r
+expect bye
+expect connection to pipe:
+expect lost: the other end closed it
+exit 255

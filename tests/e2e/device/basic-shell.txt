@@ -1,0 +1,27 @@
+# Against a real Linux serial console (not run by CTest; needs the device):
+#   .\tests\e2e\run.ps1 -Script tests\e2e\device\basic-shell.txt -Port COM3
+# Uses only harmless commands (echo, printf).
+expect Ctrl+] then h
+send \r
+sleep 300
+send echo WS_$((1+1))\r
+expect WS_2
+
+# Highlighting of the device's output (1.x rules)
+send printf 'link %s at %s\n' fault 10.1.2.3; echo HL_$((2+2))\r
+expect HL_4
+expect-raw \e[31mfault
+expect-raw \e[33m10.1.2.3
+
+# Ctrl+C reaches the shell
+send sleep 30\r
+sleep 300
+send \x03
+send echo AFTER_$((3+3))\r
+expect AFTER_6
+
+send \x1di
+expect Received:
+send \x1dx
+expect closed COM
+exit 0

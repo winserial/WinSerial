@@ -1,0 +1,5 @@
+#! args: COM254 --baud 9600
+#! no-device
+# A port that does not exist: a clear message and exit code 255.
+expect COM254 does not exist
+exit 255

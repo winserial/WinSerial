@@ -1,69 +1,63 @@
-# Minimum CMake version required
-cmake_minimum_required(VERSION 3.15)
+# SPDX-License-Identifier: MIT
+cmake_minimum_required(VERSION 3.21)
 
-# Project metadata
-project(WinSerial VERSION 1.7.2 LANGUAGES CXX)
+# Static vcpkg triplet + static MSVC runtime: WinSerial ships as a single .exe with no DLLs
+# (1.x needed the VC++ redistributable).
+set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "vcpkg triplet")
+cmake_policy(SET CMP0091 NEW)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-# Enable Unicode for Windows API to resolve C2664 compilation errors
-add_compile_definitions(UNICODE _UNICODE)
+option(WINSERIAL_BUILD_TESTS "Build unit tests" ON)
+if(WINSERIAL_BUILD_TESTS)
+    list(APPEND VCPKG_MANIFEST_FEATURES "tests")
+endif()
 
-# Set the C++ standard
+# Version comes from the release tag (CI passes -DWINSERIAL_VERSION=2.0.0 or 2.0.0-rc1 for tag
+# v2.0.0 / v2.0.0-rc1). Local builds are "0.0.0-dev".
+set(WINSERIAL_VERSION "0.0.0-dev" CACHE STRING "WinSerial version (semver, from the release tag)")
+if(NOT WINSERIAL_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(-([0-9A-Za-z.-]+))?$")
+    message(FATAL_ERROR "WINSERIAL_VERSION '${WINSERIAL_VERSION}' is not semver (X.Y.Z or X.Y.Z-suffix)")
+endif()
+set(WINSERIAL_VERSION_NUMERIC "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
+
+project(WinSerial VERSION ${WINSERIAL_VERSION_NUMERIC} LANGUAGES CXX)
+
+if(NOT WIN32)
+    message(FATAL_ERROR "WinSerial only builds on Windows")
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Find dependencies
-find_package(Boost CONFIG REQUIRED)
-find_package(Git QUIET)
+# All executables in build/<Config>/ (e.g. build/Release/WinSerial.exe)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
-# Retrieve current git commit hash
+# Version header with the short git commit hash
+find_package(Git QUIET)
+set(PROJECT_VERSION_COMMIT "unknown")
 if(GIT_FOUND)
     execute_process(
         COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        OUTPUT_VARIABLE PROJECT_VERSION_COMMIT
+        OUTPUT_VARIABLE _commit
         OUTPUT_STRIP_TRAILING_WHITESPACE
         ERROR_QUIET
-    )
-else()
-    set(PROJECT_VERSION_COMMIT "unknown")
+        RESULT_VARIABLE _git_rc)
+    if(_git_rc EQUAL 0 AND _commit)
+        set(PROJECT_VERSION_COMMIT "${_commit}")
+    endif()
 endif()
+configure_file(cmake/Version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/Version.h" @ONLY)
 
-message(STATUS "Git Commit Hash: ${PROJECT_VERSION_COMMIT}")
+find_package(Boost CONFIG REQUIRED)
+find_package(PCRE2 CONFIG REQUIRED COMPONENTS 8BIT)
+find_package(nlohmann_json CONFIG REQUIRED)
 
-# Generate version header from template
-configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/Version.h.in"
-    "${CMAKE_CURRENT_BINARY_DIR}/Version.h"
-    @ONLY
-)
+add_subdirectory(src)
 
-# Include generated header directory
-include_directories("${CMAKE_CURRENT_BINARY_DIR}")
-
-# List project source files
-set(SOURCES
-    WinSerial.cpp
-    WinSerial.h
-    framework.h
-    resource.h
-    targetver.h
-    WinSerial.rc
-)
-
-# Define the executable target
-add_executable(WinSerial ${SOURCES})
-
-# Configure include directories
-target_include_directories(WinSerial PRIVATE ${Boost_INCLUDE_DIRS})
-
-# Link necessary Windows system libraries
-# - advapi32: Windows Registry operations (e.g., RegOpenKeyEx)
-# - user32: Window management functions (e.g., CenterParentWindow, GetDlgItem)
-# - comctl32: Common Controls for advanced UI elements (e.g., ComboBox)
-target_link_libraries(WinSerial PRIVATE
-    Boost::boost
-    advapi32
-    user32
-    comctl32
-)
+if(WINSERIAL_BUILD_TESTS)
+    include(CTest)
+    add_subdirectory(tests)
+    add_subdirectory(tools)
+endif()

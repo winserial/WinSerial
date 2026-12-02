@@ -1,0 +1,30 @@
+// Windows Terminal settings.json after WinSerial 1.x's installer added its profile
+{
+    "$schema": "https://aka.ms/terminal-profiles-schema",
+    "defaultProfile": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+    "profiles":
+    {
+        "defaults": {},
+        "list":
+        [
+            {
+                "closeOnExit": "never",
+                "commandline": "C:\\Program Files\\WinSerial\\WinSerial.exe",
+                "guid": "{0989c721-3227-4049-bfbf-bb70af979e0c}",
+                "hidden": false,
+                "icon": "C:\\Program Files\\WinSerial\\WinSerial.exe",
+                "name": "WinSerial"
+            },
+            {
+                "commandline": "C:\\tools\\WinSerial.exe",
+                "guid": "{24bb5602-151a-4213-ab3b-7ca634b3aac1}",
+                "name": "WinSerial-dev"
+            },
+            {
+                "commandline": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+                "name": "Windows PowerShell"
+            }
+        ]
+    }
+}

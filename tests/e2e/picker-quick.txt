@@ -1,0 +1,11 @@
+#! args: --picker --test-pipe ${PIPE}
+# Quick open from the picker's filter box: COM250:9600 is not in any list, so Enter opens it
+# (through the test pipe). Keys typed right after Enter reach the session.
+expect select a port
+send COM250:9600
+expect Enter: open COM250:9600
+send \rhello\r
+expect fake device ready
+expect world
+send \x1dx
+exit 0

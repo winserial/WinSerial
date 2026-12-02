@@ -1,0 +1,46 @@
+#! args: --test-pipe ${PIPE}
+# Session basics: banner, typing, Enter as CR, Ctrl+C, highlighting, Ctrl+] commands, exit code 0.
+expect Ctrl+] then h
+expect fake device ready
+
+send hello\r
+expect world
+send eol\r
+expect eol: cr
+
+# Ctrl+C goes to the device (no local signal)
+send \x03
+expect ^C
+
+# Keywords are colored (1.x rules: down red, ok green)
+send log\r
+expect-raw \e[31mdown
+expect-raw \e[32mok
+expect 192.168.1.10
+
+send \x1dh
+expect WinSerial commands
+send \x1di
+expect Port: pipe:
+expect Local echo: off
+expect Highlighting: on
+expect Received:
+
+# Ctrl+] then Ctrl+F (with Ctrl) turns highlighting off
+send \x1d\x06
+expect highlighting off
+mark
+send log\r
+expect link down, status ok
+reject-raw \e[31mdown
+
+send \x1dq
+expect unknown command
+
+# Ctrl+A is sent to the device now (1.x used it as the command key)
+send \x01hello\r
+expect [01 68 65 6c 6c 6f]
+
+send \x1dx
+expect closed pipe:
+exit 0

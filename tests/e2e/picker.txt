@@ -1,0 +1,39 @@
+#! before: --save e2e COM9 --echo --enter crlf --name E2E-device
+#! before: --save other COM8:9600
+#! args: --picker --test-pipe ${PIPE}
+#! device: -NoEcho
+# The picker (no port given): profiles listed, type to filter, Delete with confirmation, Enter
+# opens the selection. --test-pipe stands in for whatever port is chosen.
+expect select a port
+expect PROFILES
+expect E2E-device
+expect other
+expect Ctrl+N new
+
+# Filter that matches nothing, then clear it
+send zzz
+expect No match.
+send \e
+mark
+expect select a port
+
+# Delete a profile: cancel, then confirm
+send other
+send \e[3~
+expect Delete profile 'other'? (y/N)
+send n
+expect Delete cancelled.
+send \e[3~
+send y
+expect Deleted profile 'other'.
+reject-file ${CONFIG}/profiles.json "other"
+
+# Open the e2e profile: its local echo and CR LF are used
+send \x15e2e\r
+expect E2E-device (pipe:
+expect fake device ready
+send eol\r
+expect eol: crlf
+
+send \x1dx
+exit 0

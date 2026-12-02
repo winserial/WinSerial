@@ -1,11 +1,11 @@
 # WinSerial
 
-[![Build Status](https://github.com/bs135/WinSerial/actions/workflows/ci.yml/badge.svg)](https://github.com/bs135/WinSerial/actions)
-[![GitHub Release](https://img.shields.io/github/v/release/bs135/WinSerial?color=success&logo=github)](https://github.com/bs135/WinSerial/releases/latest)
-[![License](https://img.shields.io/github/license/bs135/WinSerial?color=blue)](https://github.com/bs135/WinSerial/blob/main/LICENSE)
+[![Build Status](https://github.com/winserial/WinSerial/actions/workflows/ci.yml/badge.svg)](https://github.com/winserial/WinSerial/actions)
+[![GitHub Release](https://img.shields.io/github/v/release/winserial/WinSerial?color=success&logo=github)](https://github.com/winserial/WinSerial/releases/latest)
+[![License](https://img.shields.io/github/license/winserial/WinSerial?color=blue)](https://github.com/winserial/WinSerial/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-lightgrey?logo=windows)](#)
 
-![WinSerial Application Icon](assets/icons/WinSerial_x100.png)
+<img src="assets/icons/WinSerial.png" alt="WinSerial icon" width="100">
 
 **Serial port terminal for Windows.**
 
@@ -18,10 +18,11 @@ A tool for connecting to a serial port for Windows, which can be integrated as a
   * **Red**: Errors and warnings (e.g., `error`, `failed`, `shutdown`).
   * **Green**: Success and operational statuses (e.g., `enabled`, `connected`, `ok`).
   * **Yellow/Cyan/Magenta**: Network identifiers (IPs, MAC addresses) and system configuration terms.
-* **On-the-Fly Hotkeys**: Quickly manage your active session using convenient shortcuts (press `Ctrl + A` to enter command mode, then press `Ctrl + E` for echo mode, or `Ctrl + H` for the help menu).
+* **On-the-Fly Hotkeys**: Quickly manage your active session using convenient shortcuts (press `Ctrl + ]`, then `e` for local echo, `i` for port info, or `h` for the help menu).
+* **Command Line**: Open a port directly, e.g. `winserial COM5:115200`, and list the ports with their names and USB ids.
 * **High Performance & Stability**: Built with C++ and utilizes the `boost::asio` library for reliable, asynchronous serial port communication.
-* **Smart Configuration Management**: Automatically saves your serial port settings (Baud Rate, Stop Bits, Word Length, etc.) to the Windows Registry, remembering your preferences for the next session.
-* **Easy Installation**: Available as a portable application or a fully automated installer (`WinSerial-setup-x.x.x.exe`) that configures your system `PATH` and adds the WinSerial profile directly to your Windows Terminal settings.
+* **Profiles and a Port Picker**: Save each device's port and settings as a profile; pick a profile, a plugged-in port (with its driver name and USB id) or a recent connection from a keyboard-driven list that updates when adapters are plugged in.
+* **Easy Installation**: A portable zip, or an installer (`WinSerial-setup-x.x.x.exe`) for your account only (no administrator rights) that can add WinSerial to your `PATH` and your profiles to the Windows Terminal menu.
 
 ![WinSerial-Demo](assets/screenshots/WinSerial-Demo.gif)
 
@@ -33,40 +34,153 @@ Choose one of the following installation methods that best suits your needs:
 
 #### **Installer (Recommended)**
 
-1. Download and install the latest [Windows Terminal](https://github.com/microsoft/terminal/releases) or from Microsoft Store.
-2. Download and run the latest WinSerial installer (`WinSerial-setup-x.x.x.exe`) from the [Releases](https://github.com/bs135/WinSerial/releases) page.
-3. Open Windows Terminal and launch a new **WinSerial** tab, or simply run the `WinSerial` command in PowerShell or Command Prompt.
+1. Install [Windows Terminal](https://github.com/microsoft/terminal/releases) (already there on Windows 11) or get it from the Microsoft Store.
+2. Download and run the latest WinSerial installer (`WinSerial-setup-x.x.x.exe`) from the [Releases](https://github.com/winserial/WinSerial/releases) page.
+   It installs for your account only, in `%LOCALAPPDATA%\Programs\WinSerial`, without administrator
+   rights. Options: add WinSerial to your `PATH`, add WinSerial and your profiles to the Windows
+   Terminal menu (`--wt-install`).
+3. Open Windows Terminal and choose **WinSerial** from the menu, or run `winserial` in PowerShell or Command Prompt.
+
+**Upgrading from WinSerial 1.x:** 1.x was installed for all users in `Program Files`. The installer
+finds it and offers to remove it first (Windows asks for administrator rights); if you say no, setup
+stops, so that two `WinSerial.exe` never end up on your `PATH`. Your 1.x settings become the first
+recent connection in the picker, and the old **WinSerial** entry in Windows Terminal's settings is
+replaced by the new menu entries. Uninstalling WinSerial 2 keeps your profiles and settings
+(`%APPDATA%\WinSerial`).
 
 #### **Portable**
 
-1. Download the latest portable package (`WinSerial-portable-x.x.x.zip`) from the [Releases](https://github.com/bs135/WinSerial/releases) page.
+1. Download the latest portable package (`WinSerial-portable-x.x.x.zip`) from the [Releases](https://github.com/winserial/WinSerial/releases) page.
 2. Extract the archive and run `WinSerial.exe`.
+3. Optional: `WinSerial.exe --wt-install` adds it to the Windows Terminal menu (see below).
 
-### Connecting to a Serial Port
+### Command line
 
-When launching WinSerial (either standalone or via Windows Terminal), a configuration dialog prompts you to set up the connection parameters:
+```text
+winserial                               Choose a profile, a port or a recent connection
+winserial --dialog                      Start with the connect dialog (as WinSerial 1.x)
+winserial [options] COM5[:baud[:frame]] Open a port, e.g. COM5, COM5:115200, COM5:9600:7E1
+winserial [options] <profile>           Open a saved profile; options override its values
 
-![WinSerial Settings](assets/screenshots/WinSerial-Settings.png)
+  -b, --baud <n>          Baud rate (default 115200)
+  --frame <8N1>           Data bits (5-8), parity (N, O, E, M, S), stop bits (1, 1.5, 2); default 8N1
+  --flow <mode>           Flow control: none (default), xonxoff, rtscts
+  --echo                  Local echo: edit a line locally, send it with Enter; --no-echo
+  --enter <cr|lf|crlf>    What the Enter key sends (default cr)
+  --highlight <sets>      Highlight rule sets, comma separated (default: default)
+  --no-highlight          Turn off keyword highlighting (Ctrl+] f turns it on)
+  --list-ports            List the COM ports with their names and USB ids
+  -V, --version           Show version
+  -h, --help              Show this help
+```
 
-* **Port:** Select the target COM port from the dropdown menu.
-* **Baud Rate:** Choose the communication speed (e.g., `9600`, `115200`).
-* **Data Bits, Stop Bits, Parity, Flow Control:** Configure these settings based on your target device's specifications.
-* **Echo Mode:** Toggle local echo `On` or `Off`.
-* **Highlight:** Enable or disable automatic keyword color highlighting (e.g., green for successes, red for errors).
+```text
+> winserial --list-ports
+COM3    USB Serial Port   USB 0403:6015 serial FT12AB34
+COM6    Prolific USB-to-Serial Comm Port   USB 067B:2303
+```
 
-Click **OK** to establish the connection and launch the terminal session.
+Exit codes: `0` after `Ctrl+]` `x`, `2` for a wrong command line or an unknown profile, `255`
+when the port cannot be opened or is lost (e.g. the USB adapter was unplugged).
+
+### Windows Terminal
+
+```powershell
+winserial --wt-install      # add WinSerial and your profiles to the Windows Terminal menu
+winserial --wt-uninstall    # remove them
+```
+
+`--wt-install` writes a [JSON fragment](https://learn.microsoft.com/windows/terminal/json-fragment-extensions)
+(`%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\WinSerial\winserial.json`): a **WinSerial**
+entry that opens the picker, and a **WinSerial: &lt;name&gt;** entry for each profile, which
+follows your profiles when you save or delete them. Open a new Windows Terminal window to see
+them. Windows Terminal's `settings.json` is not changed, except once: the **WinSerial** entry
+that WinSerial 1.x added there is removed (only that entry; a backup is saved next to it as
+`settings.json.winserial-1x.bak`), so the menu does not show WinSerial twice. If 1.x's
+uninstaller also removed the line Windows Terminal keeps for the new **WinSerial** entry (Windows
+Terminal then hides that entry for good), `--wt-install` puts that line back.
+
+### Profiles
+
+```powershell
+winserial --save pi4 COM3 --baud 115200 --name "Pi4 console"   # save a port and its settings
+winserial pi4                                                   # open it
+winserial --list                                                # profiles and recent connections
+winserial --delete pi4
+```
+
+Profiles are kept in `%APPDATA%\WinSerial\profiles.json`, recent connections in `history.json`
+next to it. On the first start, the settings WinSerial 1.x saved in the Registry become the first
+recent connection. See [docs/profiles.md](docs/profiles.md).
+
+### The picker
+
+Run `winserial` with no port (or open the **WinSerial** tab in Windows Terminal) to choose what to open:
+
+```text
+ WinSerial — select a port                                                    Filter: _
+
+  PROFILES
+  > Pi4 console   COM3  115200 8N1                  [default,kernel]
+    modem         COM9  9600 8N1                    not plugged in
+  PORTS
+    COM3          USB Serial Port                   USB 0403:6015 FT12AB34
+    COM6          Prolific USB-to-Serial Comm Port  USB 067B:2303
+  RECENT
+    COM6          57600 8N1  2026-12-01T10:00:00Z
+
+ ↑/↓ move  Enter open  type to filter  Ctrl+N new  Ctrl+E edit  Ctrl+S save as profile  Del delete  Esc quit
+```
+
+- **Enter** on a profile opens it with its saved settings; on a recent connection, opens it as it
+  was last time; on a port, opens the connect dialog to choose the settings first (filled with the
+  settings that port had last time, 115200 8N1 the first time).
+- **Type to filter** by any word (name, port, driver name, USB id). Type a port such as
+  `COM5:9600:7E1` and press Enter to open it directly. The first **Esc** clears the filter, the
+  second quits.
+- The port list updates by itself when a USB adapter is plugged in or removed; profiles whose
+  port is not plugged in are dimmed.
+- **Ctrl+N** (new, pre-filled from the selected port), **Ctrl+E** / **F2** (edit a profile) and
+  **Ctrl+S** (save the selected port or recent connection as a profile) open the profile dialog.
+- **Delete** removes a profile (asks first).
+
+The connect dialog and the profile dialog have the same fields:
+
+| Field | |
+|---|---|
+| Port | Choose from the list (driver names) or type, e.g. `COM5` |
+| Save as profile: Name, Profile ID | The name follows the port (`COM3`) and the ID follows the name (`port-com3`) until you change them: `winserial <ID>` opens the profile. An ID cannot look like a port name (`com3`), so `winserial com3` always means the port |
+| Baud rate, Data bits, Parity, Stop bits, Flow control | Checked in the dialog (e.g. 1.5 stop bits need 5 data bits) |
+| Enter sends, Local echo | What Enter sends (CR, LF, CR LF); line mode for devices that do not echo |
+| Highlight sets | Rule sets from `highlight.json`, e.g. `default,kernel` |
+
+- **Connect dialog** (Enter on a port, `--dialog`): **Save as profile** is off, so Name and Profile
+  ID are not used. **Connect** (Enter) opens the port; with **Save as profile** checked, it saves
+  the profile first.
+- **Profile dialog** (Ctrl+N, Ctrl+E, Ctrl+S): **Save as profile** is on. **Save** goes back to the
+  picker, **Save & Connect** (Enter) saves and opens it. Unchecking **Save as profile** turns it
+  into a connect: Save is disabled and Save & Connect becomes Connect (nothing is saved).
+
+`winserial --dialog` starts with the connect dialog, filled with the last connection, as
+WinSerial 1.x started with its settings dialog; Cancel there quits.
 
 ### Hotkeys
 
-WinSerial features built-in hotkeys for on-the-fly configurations during an active session.
+Press `Ctrl+]`, then one of these keys, with or without `Ctrl` (`Ctrl+]` `i` and `Ctrl+]` `Ctrl+I`
+both show the info):
 
-**Note:** You must press `Ctrl+A` first to enter **Command Mode**, followed by one of the action keys below:
+| Key | Action |
+|---|---|
+| `h` or `?` | Help |
+| `f` | Toggle keyword highlighting |
+| `e` | Toggle local echo (line mode: edit a line locally, send it with Enter) |
+| `i` | Port and session info (port name, settings, bytes received and sent) |
+| `x` | Close the port and exit |
+| `Ctrl+]` | Send `Ctrl+]` to the device |
 
-* `Ctrl+A, Ctrl+F`: Toggle automatic Keyword Highlighting (`On` / `Off`).
-* `Ctrl+A, Ctrl+E`: Toggle local Echo mode (`On` / `Off`).
-* `Ctrl+A, Ctrl+I`: Display application version and information dialog.
-* `Ctrl+A, Ctrl+H`: Display the help menu.
-* `Ctrl+A, Ctrl+X`: Safely disconnect and exit the application.
+Toggles last for the session; saved profiles are not changed.
+
+> **Note:** WinSerial 1.x used `Ctrl+A` instead of `Ctrl+]`.
 
 ### Highlight Keywords
 
@@ -81,70 +195,117 @@ WinSerial features an **Auto Keyword Highlighting** system that intelligently sc
 | 🟡 **Yellow** <br>*(Network Identifiers)* | Highlights network addresses and topology terms for easy tracking. | `localhost`, `vlan`<br>**Patterns:** IPv4 Addresses, MAC Addresses |
 | 🔵 **Cyan** <br>*(Config & Commands)* | Highlights common network equipment commands and configuration terms. | `ip address`, `show`, `interface`, `route`, `spanning-tree` |
 
+Highlighting never breaks the device's own colors or escape sequences, adds no visible typing
+delay, and pauses while a full-screen app (vim, less, htop) uses the alternate screen.
+
+### Custom rules
+
+Put your own rule sets in `%APPDATA%\WinSerial\highlight.json`; WinSerial reloads the file while
+a session is open. See [docs/highlight-rules.md](docs/highlight-rules.md).
+
+```powershell
+winserial --init-rules                          # create a commented starter file
+winserial --check-rules                         # validate it and preview the colors
+winserial --highlight default,kernel COM5       # 'kernel' (boot messages) is in the starter file
+```
+
 ## 👨‍💻 Development
+
+WinSerial 2.0 is in progress: see [docs/PLAN.md](docs/PLAN.md) for the plan, decisions and milestones.
 
 ### Prerequisites
 
-To build WinSerial from source, ensure you have the following components installed and configured:
+- **Visual Studio 2022 or newer** with the "Desktop development with C++" workload
+- **CMake** 3.21 or newer on `PATH`
+- **vcpkg**, with the `VCPKG_ROOT` environment variable set to its folder
 
-1. **Visual Studio 2022**
+### Build and test
 
-    * Install the **"Desktop development with C++"** workload via the [Visual Studio Installer](https://visualstudio.microsoft.com/vs/older-downloads/#visual-studio-2022-and-other-products).
-    * This workload includes the required MSVC compiler (`cl.exe`) and the necessary Windows SDK.
-    * *Note:* Always build the project using the **"PowerShell"** or **"Command Prompt"** to ensure the build environment variables (like compiler paths) are correctly initialized.
+```powershell
+git clone https://github.com/winserial/WinSerial.git
+cd WinSerial
+cmake --preset default          # first run builds dependencies with vcpkg
+cmake --build --preset release
+ctest --preset release
+.\build\Release\WinSerial.exe --version
+```
 
-2. **Install CMake**
+The build uses the `x64-windows-static` vcpkg triplet and the static MSVC runtime, so
+`WinSerial.exe` runs without extra DLLs. Local builds report version `0.0.0-dev`.
 
-    * Download and install from [cmake.org](https://cmake.org/download/).
-    * Ensure the `bin` directory of your CMake installation (e.g., `C:\Path\to\cmake\bin`) is added to your system `PATH`.
+### Release
 
-3. **Install vcpkg**
+Merge `develop` into `main`, then tag `main`; the release workflow builds, tests and publishes
+the installer, the portable zip and `SHA256SUMS.txt`. The version comes from the tag.
 
-    * Follow the official [vcpkg getting started guide](https://learn.microsoft.com/en-us/vcpkg/get_started/get-started?pivots=shell-powershell):
+`scripts\tag.ps1` picks the next tag from the [Conventional Commits](https://www.conventionalcommits.org)
+since the last release (`feat:` → minor, otherwise patch; `!` / `BREAKING CHANGE` → major) and checks
+that the commit is on `main` and its CI is green:
 
-        ```powershell
-        git clone https://github.com/microsoft/vcpkg.git
-        cd vcpkg
-        .\bootstrap-vcpkg.bat
+```powershell
+.\scripts\tag.ps1 -DryRun                    # show the tag that would be created, and why
+.\scripts\tag.ps1 -Version 2.0.0-rc1 -Push   # choose the version yourself
+```
 
-        ```
+Without `-Push` the tag is only created locally. The same is available on GitHub: Actions →
+**Tag release** → Run workflow (dry run by default); it creates the tag and runs the release.
 
-    * Ensure the `vcpkg` directory (e.g., `C:\Path\to\vcpkg`) is added to `VCPKG_ROOT` and to your system `PATH`.
+To package locally (needs Inno Setup 6):
 
-### Build Instructions
+```powershell
+cmake --preset default "-DWINSERIAL_VERSION=2.0.0-rc1"   # quotes needed in PowerShell
+cmake --build --preset release
+.\scripts\package.ps1 -Version 2.0.0-rc1                 # -> build\dist
+```
 
-1. **Clone the repository**
+`WINSERIAL_VERSION` is a CMake cache variable: reconfigure with `"-DWINSERIAL_VERSION=0.0.0-dev"` afterwards.
 
-    ```powershell
-    git clone https://github.com/bs135/WinSerial.git
-    cd WinSerial
+### End-to-end tests
 
-    ```
+`ctest` also runs the scripts in `tests\e2e`: each starts a fake device (`fake-device.ps1`) on a
+named pipe and drives WinSerial (`--test-pipe`) in a pseudo console, so no serial port is needed.
+Each script gets its own settings folder and Windows Terminal folders under `build\e2e`, so your
+own profiles and Windows Terminal are never touched. Scripts in `tests\e2e\device` need a real
+Linux serial console:
 
-2. **Build the project**
+```powershell
+.\tests\e2e\run.ps1 -Script tests\e2e\basic-session.txt
+.\tests\e2e\run.ps1 -Script tests\e2e\device\basic-shell.txt -Port COM3
+```
 
-    ```powershell
-    mkdir build
-    cd build
-    cmake .. -DCMAKE_TOOLCHAIN_FILE="C:/Path/to/vcpkg/scripts/buildsystems/vcpkg.cmake" -DCMAKE_BUILD_TYPE=Release
-    cmake --build . --config Release
+### Layout
 
-    ```
-
-3. **Run the application**
-
-    ```powershell
-    .\Release\WinSerial.exe
-
-    ```
+```text
+src/
+  main.cpp          entry point
+  app/              session (port <-> console bridge, Ctrl+] commands), picker flow, open plan, commands
+  cli/              command-line parsing
+  config/           profiles.json, history.json, highlight.json, import of the 1.x Registry settings
+  console/          console modes, raw input thread, UTF-8 safe output
+  highlight/        VT scanner, PCRE2 rule engine, highlighter
+  serial/           port or test pipe, line settings, port list, local echo (line mode)
+  picker/           picker (TUI) and the Win32 profile dialog
+  util/             UTF-8 helpers, folders
+  wt/               Windows Terminal fragment, removal of the 1.x settings.json entry
+  resources/        icon, profile dialog, version info, application manifest
+tests/              Catch2 unit tests and PowerShell checks (run with CTest)
+tests/e2e/          end-to-end scripts: WinSerial against a fake device on a named pipe
+tools/conpty-run/   test driver: runs WinSerial in a pseudo console and checks its output
+cmake/              Version.h template
+installer/          Inno Setup script
+scripts/            packaging, release tagging
+docs/PLAN.md        plan, decisions, milestones
+```
 
 ## License
 
-This project is licensed under the Apache License Version 2.0. See the `LICENSE` file for more details.
+MIT, see [LICENSE](LICENSE).
+
+WinSerial 1.x (up to v1.7.2) and the git history before 2.0 contain code from
+[SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal)
+under the Apache License 2.0. WinSerial 2.x no longer contains any of it.
 
 ## Acknowledgements
 
-This project is a fork of [SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal).
-Many thanks to the original author for the excellent foundation.
-
-The application icon is sourced from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:VSPD_Icon.png).
+This project started as a fork of [SerialPortForWindowsTerminal](https://github.com/Zhou-zhi-peng/SerialPortForWindowsTerminal);
+2.x is a rewrite. Many thanks to the original author for the excellent foundation.

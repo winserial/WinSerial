@@ -1,0 +1,5 @@
+#! args: nosuchprofile
+#! no-device
+# A name that is not a port and not a saved profile: a clear message and exit code 2.
+expect no profile 'nosuchprofile' (winserial --list shows them)
+exit 2

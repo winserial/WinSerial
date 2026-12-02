@@ -1,0 +1,26 @@
+#! args: --test-pipe ${PIPE} --echo --enter crlf
+#! device: -NoEcho
+# Local echo (line mode) for a device that does not echo: the line is edited locally and sent
+# with the Enter bytes (CR LF here); arrow keys are ignored; Backspace removes a whole character.
+expect Ctrl+] then h
+expect fake device ready
+
+send hel\x7f\x7fello\e[A\r
+expect world
+send eol\r
+expect eol: crlf
+
+# UTF-8: "chào" minus "o", plus "o" again
+send ch\xc3\xa0o\x7fo\r
+expect unknown: chào
+
+# Ctrl+] e: local echo off; the device does not echo, so the typed text is not shown
+send \x1de
+expect local echo off
+send hello\r
+expect world
+send \x1di
+expect Local echo: off
+
+send \x1dx
+exit 0
