@@ -16,6 +16,7 @@ Record the result (date, candidate, hardware, anything odd) in the milestone of 
 | H4 | Any adapter, during a session | Unplug the USB cable: the session says the device was unplugged and waits; plug it back: the session goes on in the same tab. Unplug again and press Esc: exit code `255`. With `--no-reconnect`: exits with `255` at once. In the picker, the port leaves and comes back in the Ports list without restarting it |
 | H4b | Adapter with a serial number (FTDI), during a session | Unplug it and plug it into another USB port so it gets another COM number: `COM3 is back as COM7`, the session goes on |
 | H5 | Board at 921600 baud | A long log dump (e.g. `dmesg` a few times, or a 1 MB file with `cat`) shows no lost or mixed-up lines and no lag after it ends |
+| H7 | Linux board console, `--log --timestamps --on-connect "uname -a"` | `uname -a` is typed once the port opens; times on screen in gray; unplug and replug while logging: same tab, same log file with `--- connection to COM3 lost ... ---` and `--- reopened COM3 after N s ---`, and `uname -a` is not typed again. `Ctrl+]` `l` closes the file and `Ctrl+]` `l` starts a new one; the file has no escape sequences |
 | H6 | Two adapters | Picker lists both with driver names and USB ids; a profile whose port is not plugged in is dimmed; two WinSerial tabs on two ports at once |
 
 **H4 and Linux boards:** unplugging the adapter pulls the board's RX line low, which a Linux

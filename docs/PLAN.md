@@ -641,7 +641,19 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
       "stopped waiting for COM3 after 2 s", exit; `--no-reconnect`: exits at once. A first run
       showed no trace of the ~70 s gap, so the reopened line now says how long the port was gone.
 - [ ] Manual: H4b (adapter back under another COM number) and a board that resets over USB.
-- [ ] Session log, timestamps (`Ctrl+] l`, `Ctrl+] t`), on-connect commands.
+- [x] Session log, timestamps (`Ctrl+] l`, `Ctrl+] t`), on-connect commands (M5 PR 2):
+      `log/LogText` and `log/SessionLog` from WinSSH. The log is the device's bytes as plain text
+      lines (escape sequences dropped, full-screen apps noted), with `[HH:MM:SS.mmm]` on each line
+      unless `--log-no-timestamps`, in `%LOCALAPPDATA%\WinSerial\logs\<profile or port>-<time>.log`
+      (`WINSERIAL_LOG_DIR` for tests); it and the screen timestamps live across reconnects, and
+      the loss and reopen are noted in the file. `--log` / `--no-log`, `--timestamps`,
+      `--on-connect <cmd>` (repeatable) / `--no-on-connect`; profile `log`, `screenTimestamps`,
+      `onConnect`; dialog check boxes and a "Type after opening" box. On-connect commands are typed
+      (each + Enter, not through line mode) once the device has been quiet 500 ms, at most 3 s after
+      opening, on the first open only (after a reconnect the console is usually still in the same
+      state; typing into a running command or a fresh SysRq could do harm). Tests: unit
+      (`test_log`), e2e `session-log`, `on-connect-reconnect`.
+- [ ] Manual: `--log` + `--on-connect` on a board; unplug / replug while logging (Done when below).
 - [ ] Break, DTR/RTS, paste delay, `Ctrl+] p` settings dialog in the session.
 - **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.
 

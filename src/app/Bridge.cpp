@@ -7,6 +7,7 @@
 #include "console/OutputWriter.h"
 #include "highlight/Highlighter.h"
 #include "serial/Link.h"
+#include "util/Utf8.h"
 
 #include <boost/asio/error.hpp>
 #include <boost/asio/post.hpp>
@@ -30,8 +31,20 @@ std::chrono::milliseconds FlushDelay(const std::optional<serial::LineSettings> &
 Bridge::Bridge(asio::io_context &io, serial::Link &link, console::OutputWriter &output,
                highlight::Highlighter &highlighter, RulesSource *rules, SessionOptions options)
     : io_(io), link_(link), output_(output), highlighter_(highlighter), rules_(rules), options_(std::move(options)),
-      lineMode_(options_.enter), flushTimer_(io), rulesTimer_(io)
+      lineMode_(options_.enter), flushTimer_(io), rulesTimer_(io), onConnectTimer_(io)
 {
+}
+
+void Bridge::ArmOnConnect(std::chrono::steady_clock::time_point when)
+{
+    onConnectTimer_.expires_at(when); // cancels a previous wait
+    onConnectTimer_.async_wait([this](const boost::system::error_code &ec) {
+        if (ec || done_ || onConnect_.empty())
+            return;
+        std::string input;
+        input.swap(onConnect_);
+        SendToDevice(std::move(input)); // as typed, not through line mode
+    });
 }
 
 Bridge::End Bridge::Run(console::InputReader &input)
@@ -46,6 +59,12 @@ Bridge::End Bridge::Run(console::InputReader &input)
     });
     ReadDevice();
     ScheduleRulesCheck();
+    if (!onConnect_.empty())
+    {
+        const auto now = std::chrono::steady_clock::now();
+        onConnectDeadline_ = now + kOnConnectMaxWait;
+        ArmOnConnect(now + kOnConnectQuiet);
+    }
     io_.run();
     input.Stop();
     FlushPending();
@@ -68,7 +87,12 @@ void Bridge::OnDevice(const boost::system::error_code &ec, std::size_t n)
         return;
     }
     received_ += n;
-    WriteScreen(highlighter_.Process(std::string_view(readBuffer_.data(), n)));
+    const std::string_view bytes(readBuffer_.data(), n);
+    if (log_)
+        log_->Write(bytes); // the device's own bytes, before our colors
+    if (!onConnect_.empty())
+        ArmOnConnect((std::min)(std::chrono::steady_clock::now() + kOnConnectQuiet, onConnectDeadline_));
+    WriteScreen(stamper_->Process(highlighter_.Process(bytes)));
 
     // Show a held-back partial line (e.g. a prompt) when no more data comes soon. Starting a new
     // wait cancels the previous one.
@@ -82,7 +106,7 @@ void Bridge::OnDevice(const boost::system::error_code &ec, std::size_t n)
 
 void Bridge::FlushPending()
 {
-    WriteScreen(highlighter_.Flush());
+    WriteScreen(stamper_->Process(highlighter_.Flush()));
     output_.Flush();
 }
 
@@ -156,6 +180,13 @@ void Bridge::Execute(Command command)
         lineMode_.Clear();
         WriteLocal(std::string("[winserial] local echo ") + (options_.echo ? "on (line mode)" : "off") + "\r\n");
         break;
+    case Command::ToggleLog:
+        ToggleLog();
+        break;
+    case Command::ToggleTimestamps:
+        stamper_->SetEnabled(!stamper_->Enabled());
+        WriteLocal(std::string("[winserial] timestamps on screen ") + (stamper_->Enabled() ? "on" : "off") + "\r\n");
+        break;
     case Command::Info:
         WriteLocal(InfoText());
         break;
@@ -189,6 +220,8 @@ std::string Bridge::InfoText() const
            "Highlighting: " + (highlighter_.Enabled() ? "on" : "off") +
            (highlighter_.Enabled() && highlighter_.InAltScreen() ? " (paused: full-screen app)" : "") +
            (rules_ ? " (sets: " + SetsText() + ")" : std::string()) + "\r\n" +
+           "Log: " + (log_ && log_->IsOn() ? util::WideToUtf8(log_->Path().wstring()) : std::string("off")) + "\r\n" +
+           "Timestamps on screen: " + (stamper_->Enabled() ? "on" : "off") + "\r\n" +
            "Received: " + std::to_string(received_) + " bytes, sent: " + std::to_string(sent_) + " bytes\r\n";
 }
 
@@ -255,6 +288,30 @@ void Bridge::ReloadRules()
     WriteLocal(text);
 }
 
+void Bridge::ToggleLog()
+{
+    if (!log_)
+    {
+        WriteLocal("[winserial] the session log is not available here\r\n");
+        return;
+    }
+    if (log_->IsOn())
+    {
+        const std::string path = util::WideToUtf8(log_->Path().wstring());
+        log_->Stop();
+        WriteLocal("[winserial] log closed: " + path + "\r\n");
+        return;
+    }
+    std::string error;
+    if (!log_->Start(&error))
+    {
+        WriteLocal("[winserial] cannot start the log: " + error + "\r\n");
+        return;
+    }
+    WriteLocal("[winserial] logging " + link_.Name() + " to " + util::WideToUtf8(log_->Path().wstring()) +
+               "\r\n  (what the device sends, including the echo of what you type)\r\n");
+}
+
 void Bridge::Finish(End end, std::string error)
 {
     if (done_)
@@ -264,6 +321,7 @@ void Bridge::Finish(End end, std::string error)
     error_ = std::move(error);
     flushTimer_.cancel();
     rulesTimer_.cancel();
+    onConnectTimer_.cancel();
     link_.Close(); // cancels the pending read
     work_.reset();
 }

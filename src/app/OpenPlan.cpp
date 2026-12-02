@@ -25,7 +25,32 @@ void ApplyGiven(const cli::Options &o, serial::LineSettings &settings, bool &ech
         enter = o.enter;
 }
 
+// The session options typed on the command line, over a profile's (or the defaults).
+void ApplySessionFlags(const cli::Options &o, bool &logEnabled, bool &logTimestamps, bool &screenTimestamps,
+                       std::vector<std::string> &onConnect)
+{
+    if (o.log)
+        logEnabled = *o.log;
+    if (o.logNoTimestamps)
+        logTimestamps = false;
+    if (o.screenTimestamps)
+        screenTimestamps = true;
+    if (!o.onConnect.empty())
+        onConnect = o.onConnect; // replaces the profile's commands
+    if (o.noOnConnect)
+        onConnect.clear();
+}
+
 } // namespace
+
+std::string OnConnectInput(const std::vector<std::string> &commands, serial::EnterMode enter)
+{
+    std::string input;
+    for (const std::string &c : commands)
+        if (!c.empty())
+            input += c + serial::EnterBytes(enter);
+    return input;
+}
 
 OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
 {
@@ -40,6 +65,7 @@ OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
         plan.reconnect = o.reconnect;
         plan.highlight = o.highlight;
         plan.highlightSets = o.highlightSets;
+        ApplySessionFlags(o, plan.logEnabled, plan.logTimestamps, plan.screenTimestamps, plan.onConnect);
         return plan;
     }
 
@@ -48,6 +74,10 @@ OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
     plan.echo = profile->localEcho;
     plan.enter = profile->enter;
     plan.reconnect = profile->autoReconnect;
+    plan.logEnabled = profile->logEnabled;
+    plan.logTimestamps = profile->logTimestamps;
+    plan.screenTimestamps = profile->screenTimestamps;
+    plan.onConnect = profile->onConnect;
     if (!profile->highlight.empty())
         plan.highlightSets = profile->highlight;
     plan.profileId = profile->id;
@@ -56,6 +86,7 @@ OpenPlan MakePlan(const cli::Options &o, const config::Profile *profile)
     ApplyGiven(o, plan.settings, plan.echo, plan.enter);
     if (o.reconnectGiven)
         plan.reconnect = o.reconnect;
+    ApplySessionFlags(o, plan.logEnabled, plan.logTimestamps, plan.screenTimestamps, plan.onConnect);
     if (o.highlightGiven)
         plan.highlight = o.highlight;
     if (o.highlightSetsGiven)
@@ -90,6 +121,7 @@ config::Profile ProfileFromOptions(const cli::Options &o, const config::Profile 
     ApplyGiven(o, p.settings, p.localEcho, p.enter);
     if (o.reconnectGiven)
         p.autoReconnect = o.reconnect;
+    ApplySessionFlags(o, p.logEnabled, p.logTimestamps, p.screenTimestamps, p.onConnect);
     if (o.highlightSetsGiven)
         p.highlight = o.highlightSets;
     return p;

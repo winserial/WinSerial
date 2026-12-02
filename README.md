@@ -20,6 +20,8 @@ A tool for connecting to a serial port for Windows, which can be integrated as a
   * **Yellow/Cyan**: Network identifiers (IPs, MAC addresses) and network configuration terms.
   * Your own rule sets (keywords or regular expressions) in `highlight.json`, reloaded while a session is open.
 * **On-the-Fly Hotkeys**: Quickly manage your active session using convenient shortcuts (press `Ctrl + ]`, then `e` for local echo, `i` for port info, or `h` for the help menu).
+* **Session Logs and Timestamps**: Log what the device sends to a plain text file, with the time on each line, and show the time at the start of each line on screen (`Ctrl + ]` then `l` or `t`).
+* **On-Connect Commands**: Type a few commands to the device once the port is open (e.g. `dmesg -n 8`), from a profile or `--on-connect`.
 * **Command Line**: Open a port directly, e.g. `winserial COM5:115200`, and list the ports with their names and USB ids.
 * **High Performance & Stability**: Built with C++ and utilizes the `boost::asio` library for reliable, asynchronous serial port communication.
 * **Profiles and a Port Picker**: Save each device's port and settings as a profile; pick a profile, a plugged-in port (with its driver name and USB id) or a recent connection from a keyboard-driven list that updates when adapters are plugged in.
@@ -72,6 +74,12 @@ winserial [options] <profile>           Open a saved profile; options override i
                           and reopening it (the default); --reconnect
   --highlight <sets>      Highlight rule sets, comma separated (default: default)
   --no-highlight          Turn off keyword highlighting (Ctrl+] f turns it on)
+  --log                   Log the session to %LOCALAPPDATA%\WinSerial\logs (--no-log: off;
+                          Ctrl+] l turns it on and off)
+  --log-no-timestamps     Leave out the time on each log file line (on by default)
+  --timestamps            Show the time at the start of each line on screen (Ctrl+] t)
+  --on-connect <command>  Type a command to the device once the port is open; repeat for
+                          more (--no-on-connect: skip the profile's)
   --list-ports            List the COM ports with their names and USB ids
   -V, --version           Show version
   -h, --help              Show this help
@@ -190,6 +198,31 @@ The connect dialog and the profile dialog have the same fields:
 `winserial --dialog` starts with the connect dialog, filled with the last connection, as
 WinSerial 1.x started with its settings dialog; Cancel there quits.
 
+### Session log, timestamps and on-connect commands
+
+`--log` (or **Log the session to a file** in a profile, or `Ctrl+]` `l` at any time) writes what
+the device sends, including the echo of what you type, to
+`%LOCALAPPDATA%\WinSerial\logs\<profile or port>-YYYYMMDD-HHMMSS.log`. The log is plain text:
+colors and other escape sequences are left out, full-screen apps (`vi`, `less`) are only noted,
+and each line starts with the time it arrived (`--log-no-timestamps` leaves it out). Each
+`Ctrl+]` `l` that turns the log on starts a new file. A lost and reopened port is noted in the
+same file:
+
+```text
+# WinSerial session log: Pi4 console (COM3) 115200 8N1, started 2026-12-02 15:40:10
+[15:40:10.840] U-Boot 2024.01
+[15:40:11.390] --- connection to COM3 lost: the device was unplugged or the port was closed ---
+[15:40:13.410] --- reopened COM3 after 2 s ---
+```
+
+`--timestamps` (or `Ctrl+]` `t`) shows `[HH:MM:SS.mmm]` in gray at the start of each line on
+screen, never inside a full-screen app.
+
+`--on-connect "dmesg -n 8"` (repeat it for more commands, or list them in a profile) types each
+command and Enter to the device once the port is open and the device has been quiet for half a
+second (at most 3 seconds after opening). It runs on the first open only, not after a reconnect:
+the device's console is usually still where it was, e.g. in a running command.
+
 ### Hotkeys
 
 Press `Ctrl+]`, then one of these keys, with or without `Ctrl` (`Ctrl+]` `i` and `Ctrl+]` `Ctrl+I`
@@ -200,7 +233,9 @@ both show the info):
 | `h` or `?` | Help |
 | `f` | Toggle keyword highlighting |
 | `e` | Toggle local echo (line mode: edit a line locally, send it with Enter) |
-| `i` | Port and session info (port name, settings, auto-reconnect, bytes received and sent) |
+| `l` | Session log to a file on/off (each time on: a new file) |
+| `t` | Timestamps on screen on/off |
+| `i` | Port and session info (port name, settings, auto-reconnect, log file, bytes received and sent) |
 | `r` | Close the port and open it again (while waiting for a lost port: try now) |
 | `x` | Close the port and exit |
 | `Ctrl+]` | Send `Ctrl+]` to the device |
@@ -293,8 +328,8 @@ cmake --build --preset release
 
 `ctest` also runs the scripts in `tests\e2e`: each starts a fake device (`fake-device.ps1`) on a
 named pipe and drives WinSerial (`--test-pipe`) in a pseudo console, so no serial port is needed.
-Each script gets its own settings folder and Windows Terminal folders under `build\e2e`, so your
-own profiles and Windows Terminal are never touched. Scripts in `tests\e2e\device` need a real
+Each script gets its own settings, log and Windows Terminal folders under `build\e2e`, so your
+own profiles, logs and Windows Terminal are never touched. Scripts in `tests\e2e\device` need a real
 Linux serial console:
 
 ```powershell
@@ -312,6 +347,7 @@ src/
   config/           profiles.json, history.json, highlight.json, import of the 1.x Registry settings
   console/          console modes, raw input thread, UTF-8 safe output
   highlight/        VT scanner, PCRE2 rule engine, highlighter
+  log/              session log files (plain text lines) and on-screen timestamps
   serial/           port or test pipe, line settings, port list, local echo (line mode)
   picker/           picker (TUI) and the Win32 profile dialog
   util/             UTF-8 helpers, folders

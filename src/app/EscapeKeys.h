@@ -15,6 +15,8 @@ enum class Command
     Help,
     ToggleHighlight,
     ToggleEcho,
+    ToggleLog,
+    ToggleTimestamps,
     Info,
     Reconnect,
     Exit,
@@ -36,6 +38,7 @@ public:
 
     // Feeds typed keys. After the escape key, the next key is a command:
     //   h or ?  help    f  toggle highlighting    e  toggle local echo
+    //   l       session log on/off                t  timestamps on screen on/off
     //   i       info    r  reopen the port now     x  exit
     //   escape key again: send the escape key itself
     // Letters also work with Ctrl held (Ctrl+F = f, Ctrl+I = i).

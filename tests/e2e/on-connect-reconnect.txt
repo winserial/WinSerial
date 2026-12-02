@@ -1,0 +1,18 @@
+#! args: --test-pipe ${PIPE} --on-connect hello --on-connect eol --log
+# On-connect commands are typed on the first open only, not after a reconnect (the device's
+# console is usually still where it was). The log notes the lost and reopened port.
+expect fake device ready
+expect world
+expect eol: cr
+send reboot\r
+expect reopened pipe:
+expect fake device ready
+mark
+sleep 1500
+reject-raw world
+send \x1dx
+expect closed pipe:
+exit 0
+
+expect-file ${CONFIG}/logs/pipe-*.log --- connection to pipe:
+expect-file ${CONFIG}/logs/pipe-*.log --- reopened pipe:

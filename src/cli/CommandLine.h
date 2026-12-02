@@ -4,6 +4,7 @@
 
 #include "serial/Settings.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -53,6 +54,12 @@ struct Options
     bool highlightGiven = false;
     std::vector<std::string> highlightSets{"default"}; // --highlight a,b
     bool highlightSetsGiven = false;
+
+    std::optional<bool> log;            // --log / --no-log: session log to a file
+    bool logNoTimestamps = false;       // --log-no-timestamps: no times in the log file
+    bool screenTimestamps = false;      // --timestamps: time at the start of each line on screen
+    std::vector<std::string> onConnect; // --on-connect <command>, may be repeated
+    bool noOnConnect = false;           // --no-on-connect: skip the profile's commands
 
     std::string testText; // --test-rules
 };

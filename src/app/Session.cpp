@@ -11,8 +11,10 @@
 #include "console/InputReader.h"
 #include "console/OutputWriter.h"
 #include "highlight/Highlighter.h"
+#include "log/SessionLog.h"
 #include "serial/Link.h"
 #include "serial/PortList.h"
+#include "util/Utf8.h"
 
 #include <chrono>
 
@@ -135,6 +137,21 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
     highlight::Highlighter highlighter(loaded.compiled.matcher, loaded.compiled.styles);
     highlighter.SetEnabled(plan.highlight);
 
+    // The session log and the screen timestamps also live across reconnects.
+    log::SessionLog sessionLog(plan.profileId.empty() ? (plan.testPipe.empty() ? link->Name() : "pipe") : plan.profileId,
+                               PlanLabel(plan, link->Name()) + " " + settings, plan.logTimestamps);
+    if (plan.logEnabled)
+    {
+        std::string error;
+        if (sessionLog.Start(&error))
+            output.Write("[winserial] logging " + link->Name() + " to " +
+                         util::WideToUtf8(sessionLog.Path().wstring()) + " (Ctrl+] l stops)\r\n");
+        else
+            output.Write("[winserial] cannot start the log: " + error + "\r\n");
+    }
+    log::ScreenTimestamper stamper;
+    stamper.SetEnabled(plan.screenTimestamps);
+
     // The USB device behind the port, to find it again if it comes back under another number.
     const PortIdentity identity = plan.testPipe.empty() ? IdentityOf(serial::ListPorts(), link->Name()) : PortIdentity{};
     console::InputReader input;
@@ -152,6 +169,12 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
         so.flushDelay = FlushDelay(plan.testPipe.empty() ? std::optional(plan.settings) : std::nullopt);
 
         Bridge bridge(io, *link, output, highlighter, &rules, so);
+        bridge.SetSessionLog(&sessionLog);
+        bridge.SetTimestamper(&stamper);
+        // Only on the first connection: after a reconnect the device's console is usually still
+        // where it was (a shell, a running command), and typing into it could do harm.
+        if (reconnects == 0)
+            bridge.SetOnConnect(OnConnectInput(plan.onConnect, plan.enter));
         const auto end = bridge.Run(input);
         output.Flush();
         plan.echo = bridge.Echo();
@@ -166,6 +189,8 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
             // The device may have gone away in the middle of a full-screen app or a color.
             console::Print(TerminalResetSequence(highlighter.InAltScreen()));
             console::PrintError("\r\n[winserial] " + bridge.Error() + "\r\n");
+            if (sessionLog.IsOn())
+                sessionLog.Marker(bridge.Error());
             if (!plan.reconnect)
                 return kExitPortError;
         }
@@ -175,6 +200,7 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
         }
         link.reset(); // closed: a device that resets over USB can only come back once it is
         highlighter.Reset();
+        stamper.Reset();
 
         std::string note;
         int seconds = 0;
@@ -182,9 +208,13 @@ int RunSession(boost::asio::io_context &io, std::unique_ptr<serial::Link> link, 
         if (!link)
         {
             console::PrintError("[winserial] stopped waiting for " + name + AfterText(seconds) + "\r\n");
+            if (sessionLog.IsOn())
+                sessionLog.Marker("stopped waiting for " + name + AfterText(seconds));
             return kExitPortError;
         }
         ++reconnects;
+        if (sessionLog.IsOn())
+            sessionLog.Marker((note.empty() ? "reopened " + link->Name() : note) + AfterText(seconds));
         if (plan.profileName.empty())
             console::SetTitle("WinSerial: " + link->Name());
         console::Print("\x1b[36m[winserial] " + (note.empty() ? "reopened " + link->Name() : note) +

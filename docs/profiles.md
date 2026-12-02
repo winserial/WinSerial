@@ -42,7 +42,11 @@ renamed), one tab after the other.
       "localEcho": false,          // line mode for devices that do not echo
       "enter": "cr",               // what Enter sends: cr, lf, crlf
       "autoReconnect": true,       // wait for the port to come back when it is lost
-      "highlight": ["default", "kernel"]   // rule sets from highlight.json (default: ["default"])
+      "highlight": ["default", "kernel"],  // rule sets from highlight.json (default: ["default"])
+      "log": { "enabled": true, "timestamps": true },  // session log from the start (default: off),
+                                   // with the time on each line (default: true)
+      "screenTimestamps": false,   // the time at the start of each line on screen
+      "onConnect": ["dmesg -n 8"]  // typed to the device once the port is open (first open only)
     }
   ]
 }
