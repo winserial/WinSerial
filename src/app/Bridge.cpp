@@ -124,7 +124,7 @@ Bridge::End Bridge::Run(console::InputReader &input)
     // Keys typed between the end of run() and Stop() were posted after the loop ended. Run them
     // now, while this bridge exists (done_ is set: they are dropped); left in the queue, the next
     // bridge's run() would call them on this destroyed object.
-    io_.poll();
+    RunLeftoverHandlers(io_);
     if (inbox_)
     {
         std::lock_guard<std::mutex> lock(inbox_->m);

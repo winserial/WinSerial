@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MIT
+#include "app/Bridge.h"
 #include "app/EscapeKeys.h"
 #include "app/OpenPlan.h"
 #include "app/Reconnect.h"
 #include "cli/CommandLine.h"
 #include "config/Profiles.h"
 
+#include <boost/asio/executor_work_guard.hpp>
+#include <boost/asio/post.hpp>
+
 #include <catch2/catch_test_macros.hpp>
+
+#include <optional>
 
 using namespace winserial;
 
@@ -127,4 +133,24 @@ TEST_CASE("FindMovedPort keeps the channel of a dual-UART FTDI chip", "[reconnec
     CHECK(id.usbInterface == "B");
     CHECK(app::FindMovedPort({a, b}, id, "COM8") == "COM10");
     CHECK_FALSE(app::FindMovedPort({a}, id, "COM8")); // only channel A is back: not this session's
+}
+
+TEST_CASE("Handlers posted after a bridge's run() ended run before the next connection", "[reconnect]")
+{
+    // Like Bridge::Run: the loop ends when the bridge drops its work guard; a key typed just then
+    // is posted after run() returned. It must run now, while the bridge exists, not in the next
+    // bridge's run().
+    boost::asio::io_context io;
+    std::optional<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>> work(
+        boost::asio::make_work_guard(io));
+    boost::asio::post(io, [&work] { work.reset(); });
+    io.run();
+    int ran = 0;
+    boost::asio::post(io, [&ran] { ++ran; });
+    io.poll();
+    CHECK(ran == 0); // what the 2.1.0 fix did: a stopped io_context runs nothing
+    app::RunLeftoverHandlers(io);
+    CHECK(ran == 1);
+    io.restart();
+    CHECK(io.run() == 0); // nothing left for the next connection
 }
