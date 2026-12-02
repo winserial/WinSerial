@@ -3,6 +3,7 @@
 
 #include "config/JsonFile.h"
 #include "util/Utf8.h"
+#include "wt/LegacyProfile.h"
 
 #include <windows.h>
 
@@ -110,6 +111,11 @@ std::filesystem::path FragmentPath()
     return FragmentDir() / L"winserial.json";
 }
 
+std::string EntryName(const config::Profile &profile)
+{
+    return "WinSerial: " + (profile.name.empty() ? profile.id : profile.name);
+}
+
 std::string BuildFragment(const std::vector<config::Profile> &profiles, const std::filesystem::path &exePath)
 {
     const std::string exe = util::WideToUtf8(exePath.wstring());
@@ -124,7 +130,7 @@ std::string BuildFragment(const std::vector<config::Profile> &profiles, const st
     for (const auto &p : profiles)
     {
         json wtp = {{"guid", ProfileGuid(p.id)},
-                    {"name", "WinSerial: " + (p.name.empty() ? p.id : p.name)},
+                    {"name", EntryName(p)},
                     {"commandline", quoted + " " + p.id}, // ids contain no spaces or quotes
                     {"icon", exe},
                     {"hidden", false}};
@@ -184,7 +190,16 @@ std::string SyncIfInstalled(const std::vector<config::Profile> &profiles)
     std::string error;
     if (!WriteFragment(profiles, &error))
         return "could not update the Windows Terminal profiles: " + error;
-    return {};
+    for (const auto &s : SyncStubNamesInSettings(profiles))
+    {
+        if (!s.error.empty())
+        {
+            if (!error.empty())
+                error += "; ";
+            error += "could not update the names in " + util::WideToUtf8(s.path.wstring()) + ": " + s.error;
+        }
+    }
+    return error;
 }
 
 } // namespace winserial::wt

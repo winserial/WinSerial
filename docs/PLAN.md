@@ -305,7 +305,17 @@ Exit codes: 0 normal (`Ctrl+] x`), 1 error, 2 usage, 255 port could not be opene
 `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\WinSerial\winserial.json`: base `WinSerial`
 profile (picker) + `WinSerial: <name>` per profile, GUIDs = UUIDv5 of the id in a WinSerial namespace,
 `tabColor` from `wtTab.color`. Rewritten when profiles change, only after `--wt-install`.
-`settings.json` is never edited again.
+
+**Stub names (decided 2026-12-02).** The first time WT sees a fragment profile it writes a stub
+`{"guid", "hidden", "name", "source": "WinSerial"}` into `settings.json`, and from then on the
+stub's `name` wins over the fragment's. So a profile renamed in WinSerial kept its old name in the
+WT menu (found with a profile renamed "CB2-E13F8" → "CB2"). Every fragment rewrite (saving or
+deleting a profile, after `--wt-install`) and `--wt-install` itself therefore set the `name` of
+every stub with `"source": "WinSerial"` and a GUID WinSerial writes (picker + profiles) to the
+fragment's name. WinSerial's name always wins: a name changed in WT's settings is overwritten on the
+next save. Only the name string is replaced in the text (same surgery as 7.2), nothing is added or
+removed, and a file is rewritten only when a name changed, after a backup
+`settings.json.winserial.bak`. A `settings.json` that cannot be parsed is left alone (error shown).
 
 ### 7.2 Installer (per-user, like WinSSH)
 
@@ -316,8 +326,8 @@ profile (picker) + `WinSerial: <name>` per profile, GUIDs = UUIDv5 of the id in 
      prompt). **Decided (2026-12-02): if the user says no, or the uninstaller does not remove it,
      setup stops** (silent installs too). Without this, two `WinSerial.exe` end up on PATH.
   2. Remove the old `"name": "WinSerial"` profile from WT `settings.json` once (done by
-     `--wt-install`, `wt/LegacyProfile`, M4 PR 1), otherwise WT shows two WinSerial entries. This is
-     the only time we touch `settings.json`, and only to remove what 1.x added.
+     `--wt-install`, `wt/LegacyProfile`, M4 PR 1), otherwise WT shows two WinSerial entries. Apart
+     from step 3 and the stub names (7.1), this is the only change we make to `settings.json`.
   3. Found in the manual upgrade test: 1.x's uninstaller (`Remove-TerminalProfile.ps1`) removes
      every entry named "WinSerial", also the stub WT keeps for 2.x's picker when 2.x's fragment was
      installed before. WT still lists the picker's GUID in `state.json` ("generatedProfiles"), so it
