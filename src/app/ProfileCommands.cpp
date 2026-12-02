@@ -151,7 +151,8 @@ int RunWtInstall()
     for (const auto &e : pf.errors)
         PrintError("winserial: profiles.json: " + e + " (profile skipped)\n");
     std::string error;
-    if (!wt::WriteFragment(pf.profiles, &error))
+    std::string note;
+    if (!wt::WriteFragment(pf.profiles, &error, &note))
     {
         PrintError("winserial: " + error + "\n");
         return 1;
@@ -159,6 +160,10 @@ int RunWtInstall()
     Print("Windows Terminal profiles written to " + PathText(wt::FragmentPath()) + "\n" + "  WinSerial" +
           (pf.profiles.empty() ? "" : " + " + std::to_string(pf.profiles.size()) + " profile(s)") +
           ", started with " + PathText(wt::CurrentExePath()) + "\n");
+    // Entries put back or renamed in Terminal's settings.json (without an old fragment every name is
+    // set), or why that file could not be changed; never fatal.
+    if (!note.empty())
+        Print(note + "\n");
 
     // The entry WinSerial 1.x added to settings.json would show up as a second "WinSerial".
     int failed = 0;
@@ -179,20 +184,6 @@ int RunWtInstall()
                       "\n  (WinSerial 1.x's uninstaller had removed it, so Windows Terminal hid it)\n");
             Print("  (backup: " + PathText(c.backup) + ")\n");
         }
-    }
-
-    // Terminal keeps the name an entry had when it first saw it; set them all to WinSerial's names.
-    for (const auto &s : wt::SyncStubNamesInSettings(pf.profiles))
-    {
-        if (!s.error.empty())
-        {
-            ++failed;
-            PrintError("winserial: " + PathText(s.path) + ": " + s.error +
-                       "\n  Rename the WinSerial entries in Windows Terminal's settings by hand.\n");
-        }
-        else
-            Print("Updated " + std::to_string(s.renamed) + " WinSerial entry name(s) in " + PathText(s.path) +
-                  "\n  (backup: " + PathText(s.backup) + ")\n");
     }
     Print("Open a new Windows Terminal window to see them in the menu.\n"
           "They update automatically when you add, change or delete WinSerial profiles.\n");

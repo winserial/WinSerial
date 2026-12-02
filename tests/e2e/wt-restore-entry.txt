@@ -1,0 +1,13 @@
+#! wt-settings: tests\e2e\wt\settings-picker-stub.json
+#! wt-state: tests\e2e\wt\state-pi4.json
+#! before: --wt-install
+#! args: --save pi4 COM3
+#! no-device
+# Windows Terminal remembers pi4 (state.json) from an earlier time it was in the fragment, but has
+# no stub for it any more: when pi4 enters the fragment again, its stub is put back, or Terminal
+# would take it as deleted by the user and hide it.
+expect shown again in Windows Terminal: WinSerial: pi4
+exit 0
+expect-file ${WT}/settings.json "guid": "{e90f51ae-68fc-58de-bf73-f4b8b2d98cc1}"
+expect-file ${WT}/settings.json "name": "WinSerial: pi4"
+reject-file ${WT}/settings.json.winserial.bak e90f51ae

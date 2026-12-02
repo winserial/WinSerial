@@ -15,6 +15,7 @@
 
 #include <windows.h>
 
+#include <cctype>
 #include <cstring>
 
 namespace winserial::app
@@ -78,12 +79,16 @@ picker::ProfileForm FirstForm(const std::vector<config::RecentEntry> &recent,
     return picker::FormFromPort(ports.empty() ? std::string("COM1") : ports.front().name, {}, existing);
 }
 
-// The Windows Terminal menu follows the profiles (only after --wt-install). A problem is added to
-// the status message; the profile itself is saved.
+// The Windows Terminal menu follows the profiles (only after --wt-install). A problem, or an entry
+// put back or renamed in Terminal's settings, is added to the status message; the profile itself is
+// saved.
 std::string SyncTerminal(const std::vector<config::Profile> &profiles)
 {
-    const std::string error = wt::SyncIfInstalled(profiles);
-    return error.empty() ? std::string() : " But " + error + ".";
+    std::string note = wt::SyncIfInstalled(profiles);
+    if (note.empty())
+        return {};
+    note[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(note[0])));
+    return " " + note + ".";
 }
 
 // Saves the dialog's profile. Returns a status message; `saved` is the profile as written.

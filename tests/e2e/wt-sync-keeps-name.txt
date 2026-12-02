@@ -1,0 +1,13 @@
+#! wt-settings: tests\e2e\wt\settings-stubs.json
+#! before: --wt-install
+#! before: --save pi4 COM3 --name Pi4-console
+#! before: --save pi4 COM4 --name Pi4-console
+#! args: --list
+#! no-device
+# The stub's name ("WinSerial: Pi4-old-name") stands for a name the user gave the entry in Windows
+# Terminal: saving profiles keeps it while the profile's name does not change.
+expect pi4
+exit 0
+expect-file ${WT}/Fragments/winserial.json "name": "WinSerial: Pi4-console"
+expect-file ${WT}/settings.json "name": "WinSerial: Pi4-old-name"
+reject-file ${WT}/settings.json "WinSerial: Pi4-console"

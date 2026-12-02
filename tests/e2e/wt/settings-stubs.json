@@ -1,5 +1,5 @@
 // Windows Terminal settings.json with the stubs it wrote for WinSerial's fragment profiles, still
-// with the names they had when Terminal first saw them
+// with the names they had when Terminal first saw them (or names the user gave them in Terminal)
 {
     "$schema": "https://aka.ms/terminal-profiles-schema",
     "defaultProfile": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",

@@ -1,0 +1,14 @@
+#! wt-settings: tests\e2e\wt\settings-1x.json
+#! wt-state: tests\e2e\wt\state-picker.json
+#! wt-fragment: tests\e2e\wt\fragment-picker.json
+#! args: --wt-install
+#! no-device
+# Same, with 2.x's fragment already installed when 1.x's uninstaller removed the picker's stub: the
+# picker does not enter the fragment, so the 1.x cleanup puts the stub back.
+expect Removed the WinSerial 1.x profile
+expect Restored the "WinSerial" entry
+exit 0
+expect-file ${WT}/settings.json "guid": "{dabe2aaf-879d-5b45-b45d-58a8d16bc319}"
+expect-file ${WT}/settings.json "source": "WinSerial"
+reject-file ${WT}/settings.json 0989c721
+reject-file ${WT}/settings.json.winserial-1x.bak dabe2aaf

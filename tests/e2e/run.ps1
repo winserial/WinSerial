@@ -14,6 +14,7 @@
 #                                           may be repeated
 #   #! wt-settings: tests\e2e\wt\x.json     copied as the test's Windows Terminal settings.json
 #   #! wt-state: tests\e2e\wt\x.json        copied as the test's Windows Terminal state.json
+#   #! wt-fragment: tests\e2e\wt\x.json     copied as the test's installed WinSerial fragment
 # Windows Terminal files go to build\e2e\<name>-wt (WINSERIAL_WT_FRAGMENTS_DIR = ${WT}\Fragments,
 # WINSERIAL_WT_SETTINGS = ${WT}\settings.json), so tests never change the real Windows Terminal.
 # WinSerial uses its own settings folder per script (WINSERIAL_CONFIG_DIR = build\e2e\<name>-config,
@@ -79,6 +80,10 @@ foreach ($l in ($scriptText -split "`r?`n")) {
     elseif ($l -match '^#!\s*config:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) (Join-Path $configDir "highlight.json") }
     elseif ($l -match '^#!\s*wt-settings:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) $env:WINSERIAL_WT_SETTINGS }
     elseif ($l -match '^#!\s*wt-state:\s*(.*)$') { Copy-Item (Join-Path $root $Matches[1].Trim()) (Join-Path $wtDir "state.json") }
+    elseif ($l -match '^#!\s*wt-fragment:\s*(.*)$') {
+        New-Item -ItemType Directory -Force $env:WINSERIAL_WT_FRAGMENTS_DIR | Out-Null
+        Copy-Item (Join-Path $root $Matches[1].Trim()) (Join-Path $env:WINSERIAL_WT_FRAGMENTS_DIR "winserial.json")
+    }
 }
 if ($Port) {
     $useDevice = $false

@@ -33,7 +33,7 @@ seconds after plugging back in before typing, or turn SysRq off on lab boards
 |---|---|
 | I1 | Upgrade over the last 1.x release: setup offers to remove 1.x (UAC); **No** stops setup, **Yes** removes 1.x and installs |
 | I2 | Upgrade over the previous 2.x release: no question, profiles and history kept |
-| I3 | Windows Terminal menu: one **WinSerial** entry (opens the picker) and one **WinSerial: &lt;name&gt;** per profile; saving or deleting a profile updates it (new Terminal window); renaming a profile that Terminal already showed changes its name in the menu too |
+| I3 | Windows Terminal menu: one **WinSerial** entry (opens the picker) and one **WinSerial: &lt;name&gt;** per profile; saving or deleting a profile updates it (new Terminal window); renaming a profile that Terminal already showed changes its name in the menu too; a name given to an entry in Terminal's settings stays when other profiles are saved; a deleted profile id saved again shows up again. Names already out of step are fixed by `--wt-uninstall` then `--wt-install`, not by saving |
 | I4 | `winserial --version` in a new PowerShell window shows the release version (PATH task) |
 | I5 | Uninstall: the Terminal entries and the PATH entry are gone, `%APPDATA%\WinSerial` is kept; reinstall works |
 | I6 | Portable zip: `WinSerial.exe` runs from the extracted folder without installing anything |
