@@ -622,7 +622,8 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
       `sysrq: HELP` after the replug: the unplug looks like a BREAK to the board's console and the
       first Enter became a SysRq key (kernel behavior; WinSerial sends no BREAK). Noted in the
       checklist.
-- [ ] `v2.0.0`.
+- [x] `v2.0.0-rc2` (docs only since rc1, PR #23) and `v2.0.0` from the same commit on `main`,
+      released 2026-12-02; downloaded, installed and checked.
 
 ### M5 — Lab extras (2.1.0)
 
