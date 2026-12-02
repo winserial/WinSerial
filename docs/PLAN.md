@@ -614,8 +614,9 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
       (`wtTab.color`, connect dialog filled from the recent list), highlight rules (dialog field).
 - [x] Hardware and installer checklist: `docs/release-checklist.md` (from 8.2), run for every
       final release.
-- [ ] Demo GIF (`assets/screenshots/WinSerial-Demo.gif`, still 1.x): picker → profile → boot log
-      with highlighting → `Ctrl+]` `h` → Windows Terminal menu.
+- [x] Demo GIF (`assets/screenshots/WinSerial-Demo.gif`, recorded on rc1): Windows Terminal menu →
+      picker → connect dialog → highlighted `ifconfig` on a Linux board → a profile from the menu.
+      59 s, 991x684 at 10 fps, 64 colors: 1.6 MB (the recording was 32 MB).
 - [ ] Run `docs/release-checklist.md` on `v2.0.0-rc1` (or a later candidate) and record it here.
 - [ ] `v2.0.0`.
 
