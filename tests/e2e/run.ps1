@@ -18,6 +18,7 @@
 # WINSERIAL_WT_SETTINGS = ${WT}\settings.json), so tests never change the real Windows Terminal.
 # WinSerial uses its own settings folder per script (WINSERIAL_CONFIG_DIR = build\e2e\<name>-config,
 # emptied first), so your own highlight.json never affects a test; scripts can use ${CONFIG}.
+# Session logs go to ${CONFIG}\logs (WINSERIAL_LOG_DIR).
 # CTest runs every script in tests\e2e (tests\CMakeLists.txt).
 param(
     [Parameter(Mandatory = $true)][string]$Script,
@@ -59,6 +60,8 @@ $oldWtFragments = $env:WINSERIAL_WT_FRAGMENTS_DIR
 $oldWtSettings = $env:WINSERIAL_WT_SETTINGS
 $env:WINSERIAL_WT_FRAGMENTS_DIR = Join-Path $wtDir "Fragments"
 $env:WINSERIAL_WT_SETTINGS = Join-Path $wtDir "settings.json"
+$oldLogDir = $env:WINSERIAL_LOG_DIR
+$env:WINSERIAL_LOG_DIR = Join-Path $configDir "logs"
 
 $scriptText = (Get-Content -Raw -Path (Resolve-Path $Script)).Replace('${CONFIG}', $configDir).Replace('${WT}', $wtDir)
 $scriptPath = Join-Path $work "$name.script.txt"
@@ -123,6 +126,7 @@ finally {
     if ($device -and -not $device.HasExited) { Stop-Process -Id $device.Id -Force -ErrorAction SilentlyContinue }
     $env:WINSERIAL_WT_FRAGMENTS_DIR = $oldWtFragments
     $env:WINSERIAL_WT_SETTINGS = $oldWtSettings
+    $env:WINSERIAL_LOG_DIR = $oldLogDir
 }
 Write-Host "Raw output saved to $log"
 exit $code

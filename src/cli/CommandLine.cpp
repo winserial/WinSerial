@@ -234,6 +234,34 @@ ParseResult ParseCommandLine(const std::vector<std::string> &args)
             o.reconnectGiven = true;
             sessionFlags = true;
         }
+        else if (a == "--log" || a == "--no-log")
+        {
+            o.log = a == "--log";
+            sessionFlags = true;
+        }
+        else if (a == "--log-no-timestamps")
+        {
+            o.logNoTimestamps = true;
+            sessionFlags = true;
+        }
+        else if (a == "--timestamps")
+        {
+            o.screenTimestamps = true;
+            sessionFlags = true;
+        }
+        else if (a == "--on-connect")
+        {
+            auto v = value();
+            if (!v || v->empty() || v->find_first_of("\r\n") != std::string::npos)
+                return Fail("--on-connect needs a command (one line), e.g. --on-connect \"dmesg -w\"");
+            o.onConnect.push_back(*v);
+            sessionFlags = true;
+        }
+        else if (a == "--no-on-connect")
+        {
+            o.noOnConnect = true;
+            sessionFlags = true;
+        }
         else if (a == "--no-highlight")
         {
             o.highlight = false;
@@ -360,6 +388,12 @@ std::string UsageText()
            "                          come back and reopening it (the default); --reconnect\n"
            "  --highlight <sets>      Highlight rule sets, comma separated (default: default)\n"
            "  --no-highlight          Turn off keyword highlighting (Ctrl+] f turns it on)\n"
+           "  --log                   Log the session to %LOCALAPPDATA%\\WinSerial\\logs (--no-log: off;\n"
+           "                          Ctrl+] l turns it on and off)\n"
+           "  --log-no-timestamps     Leave out the time on each log file line (on by default)\n"
+           "  --timestamps            Show the time at the start of each line on screen (Ctrl+] t)\n"
+           "  --on-connect <command>  Type a command to the device once the port is open; repeat for\n"
+           "                          more (--no-on-connect: skip the profile's)\n"
            "  --list-ports            List the COM ports with their names and USB ids\n"
            "  -V, --version           Show version\n"
            "  -h, --help              Show this help\n"
@@ -380,7 +414,7 @@ std::string UsageText()
            "  winserial --check-rules            Check the file and preview each rule's color\n"
            "  winserial --test-rules \"<text>\"    Show <text> highlighted with the selected sets\n"
            "\n"
-           "In a session, press Ctrl+] then h for local commands (highlighting, echo, info, reopen, exit).\n";
+           "In a session, press Ctrl+] then h for local commands (highlighting, echo, log, timestamps, info, reopen, exit).\n";
 }
 
 } // namespace winserial::cli

@@ -16,7 +16,7 @@ IDI_WINSERIAL ICON "../../assets/icons/WinSerial.ico"
 // Ctrl+E (edit) or Ctrl+S (new from a port or a recent entry), and first thing with --dialog
 // (connect). The "Save as profile" check box is off in connect mode (Connect, Cancel) and on in
 // profile mode (Save, Save & Connect, Cancel); see ProfileDialog.cpp.
-IDD_PROFILE DIALOGEX 0, 0, 300, 225
+IDD_PROFILE DIALOGEX 0, 0, 300, 287
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "WinSerial"
@@ -48,14 +48,20 @@ BEGIN
     AUTOCHECKBOX    "&Local echo (line mode, for devices that do not echo)", IDC_PF_ECHO, 92, 127, 198, 10, WS_TABSTOP
     AUTOCHECKBOX    "Auto-reco&nnect (wait for the port to come back when it is lost)", IDC_PF_RECONNECT, 92, 140, 198, 10, WS_TABSTOP
 
-    LTEXT           "&Highlight sets:", IDC_PF_HIGHLIGHT_LABEL, 10, 158, 78, 8, SS_NOTIFY
-    EDITTEXT        IDC_PF_HIGHLIGHT, 92, 156, 198, 13, ES_AUTOHSCROLL | WS_TABSTOP
-    LTEXT           "Rule sets from highlight.json, comma separated (winserial --check-rules lists them).", -1, 92, 172, 198, 16
+    AUTOCHECKBOX    "Show ti&mestamps on screen", IDC_PF_SCREEN_TIMES, 92, 153, 198, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Lo&g the session to a file", IDC_PF_LOG, 92, 166, 110, 10, WS_TABSTOP
+    AUTOCHECKBOX    "with &times on each line", IDC_PF_LOG_TIMES, 205, 166, 85, 10, WS_TABSTOP
 
-    LTEXT           "", IDC_PF_ERROR, 10, 191, 280, 9
-    PUSHBUTTON      "Sa&ve", IDC_PF_SAVE, 125, 205, 50, 14, WS_TABSTOP
-    DEFPUSHBUTTON   "Save && C&onnect", IDOK, 180, 205, 62, 14, WS_TABSTOP
-    PUSHBUTTON      "Cancel", IDCANCEL, 247, 205, 43, 14, WS_TABSTOP
+    LTEXT           "&Highlight sets:", IDC_PF_HIGHLIGHT_LABEL, 10, 184, 78, 8, SS_NOTIFY
+    EDITTEXT        IDC_PF_HIGHLIGHT, 92, 182, 198, 13, ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "Rule sets from highlight.json, comma separated (winserial --check-rules lists them).", -1, 92, 198, 198, 16
+
+    LTEXT           "T&ype after opening:", IDC_PF_ON_CONNECT_LABEL, 10, 218, 78, 8, SS_NOTIFY
+    EDITTEXT        IDC_PF_ON_CONNECT, 92, 216, 198, 34, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_PF_ERROR, 10, 253, 280, 9
+    PUSHBUTTON      "Sa&ve", IDC_PF_SAVE, 125, 267, 50, 14, WS_TABSTOP
+    DEFPUSHBUTTON   "Save && C&onnect", IDOK, 180, 267, 62, 14, WS_TABSTOP
+    PUSHBUTTON      "Cancel", IDCANCEL, 247, 267, 43, 14, WS_TABSTOP
 END
 
 VS_VERSION_INFO VERSIONINFO

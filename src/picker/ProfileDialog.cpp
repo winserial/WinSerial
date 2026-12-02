@@ -163,6 +163,13 @@ void FollowPort(HWND dlg, Context &ctx)
     FollowName(dlg, ctx);
 }
 
+// "with times on each line" only means something when the log is on.
+void UpdateLog(HWND dlg)
+{
+    const bool on = ::IsDlgButtonChecked(dlg, IDC_PF_LOG) == BST_CHECKED;
+    ::EnableWindow(::GetDlgItem(dlg, IDC_PF_LOG_TIMES), on ? TRUE : FALSE);
+}
+
 bool SavingProfile(HWND dlg)
 {
     return ::IsDlgButtonChecked(dlg, IDC_PF_SAVE_AS) == BST_CHECKED;
@@ -232,6 +239,13 @@ void AddTooltips(HWND dlg)
     AddTooltip(dlg, tip, {IDC_PF_HIGHLIGHT_LABEL, IDC_PF_HIGHLIGHT},
                L"Rule sets from %APPDATA%\\WinSerial\\highlight.json, e.g. default,kernel.\n"
                L"Empty = default. winserial --init-rules creates a starter file.");
+    AddTooltip(dlg, tip, {IDC_PF_LOG, IDC_PF_LOG_TIMES},
+               L"What the device sends, as plain text, in %LOCALAPPDATA%\\WinSerial\\logs.\n"
+               L"Ctrl+] l turns it on and off during the session.");
+    AddTooltip(dlg, tip, {IDC_PF_SCREEN_TIMES}, L"[HH:MM:SS.mmm] at the start of each line. Ctrl+] t turns it on and off.");
+    AddTooltip(dlg, tip, {IDC_PF_ON_CONNECT_LABEL, IDC_PF_ON_CONNECT},
+               L"Commands typed to the device once the port is open and the device is quiet,\n"
+               L"one per line, each followed by Enter. Only on the first open, not after a reconnect.");
 }
 
 void Load(HWND dlg, Context &ctx)
@@ -252,10 +266,16 @@ void Load(HWND dlg, Context &ctx)
     FillCombo(dlg, IDC_PF_ENTER, kEnter, static_cast<int>(f.enter));
     ::CheckDlgButton(dlg, IDC_PF_ECHO, f.localEcho ? BST_CHECKED : BST_UNCHECKED);
     ::CheckDlgButton(dlg, IDC_PF_RECONNECT, f.autoReconnect ? BST_CHECKED : BST_UNCHECKED);
+    ::CheckDlgButton(dlg, IDC_PF_SCREEN_TIMES, f.screenTimestamps ? BST_CHECKED : BST_UNCHECKED);
+    ::CheckDlgButton(dlg, IDC_PF_LOG, f.logEnabled ? BST_CHECKED : BST_UNCHECKED);
+    ::CheckDlgButton(dlg, IDC_PF_LOG_TIMES, f.logTimestamps ? BST_CHECKED : BST_UNCHECKED);
+    UpdateLog(dlg);
     SetText(dlg, IDC_PF_HIGHLIGHT, f.highlight);
+    SetText(dlg, IDC_PF_ON_CONNECT, f.onConnect);
 
     SetCue(dlg, IDC_PF_NAME, L"e.g. Pi4 console");
-    SetCue(dlg, IDC_PF_ID, L"from the name");    SetCue(dlg, IDC_PF_HIGHLIGHT, L"default");
+    SetCue(dlg, IDC_PF_ID, L"from the name");
+    SetCue(dlg, IDC_PF_HIGHLIGHT, L"default");
 }
 
 void Read(HWND dlg, ProfileForm &f)
@@ -271,7 +291,11 @@ void Read(HWND dlg, ProfileForm &f)
     f.enter = static_cast<serial::EnterMode>(std::max(0, Selection(dlg, IDC_PF_ENTER)));
     f.localEcho = ::IsDlgButtonChecked(dlg, IDC_PF_ECHO) == BST_CHECKED;
     f.autoReconnect = ::IsDlgButtonChecked(dlg, IDC_PF_RECONNECT) == BST_CHECKED;
+    f.screenTimestamps = ::IsDlgButtonChecked(dlg, IDC_PF_SCREEN_TIMES) == BST_CHECKED;
+    f.logEnabled = ::IsDlgButtonChecked(dlg, IDC_PF_LOG) == BST_CHECKED;
+    f.logTimestamps = ::IsDlgButtonChecked(dlg, IDC_PF_LOG_TIMES) == BST_CHECKED;
     f.highlight = GetText(dlg, IDC_PF_HIGHLIGHT);
+    f.onConnect = GetText(dlg, IDC_PF_ON_CONNECT);
 }
 
 int ControlFor(int field)
@@ -367,6 +391,10 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_PF_SAVE_AS:
             if (HIWORD(wp) == BN_CLICKED)
                 UpdateSaveAs(dlg, *ctx);
+            return TRUE;
+        case IDC_PF_LOG:
+            if (HIWORD(wp) == BN_CLICKED)
+                UpdateLog(dlg);
             return TRUE;
         case IDC_PF_PORT:
             if (HIWORD(wp) == CBN_EDITCHANGE || HIWORD(wp) == CBN_SELCHANGE)

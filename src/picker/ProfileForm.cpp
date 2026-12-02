@@ -57,6 +57,25 @@ ProfileForm FromSettings(const serial::LineSettings &s)
 
 } // namespace
 
+std::vector<std::string> SplitCommands(const std::string &text)
+{
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    while (start <= text.size())
+    {
+        std::size_t end = text.find('\n', start);
+        if (end == std::string::npos)
+            end = text.size();
+        std::string line = text.substr(start, end - start);
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (!Trim(line).empty())
+            out.push_back(line); // as typed: leading spaces may matter to the device
+        start = end + 1;
+    }
+    return out;
+}
+
 ProfileForm FormFromProfile(const config::Profile &p)
 {
     ProfileForm f = FromSettings(p.settings);
@@ -66,6 +85,11 @@ ProfileForm FormFromProfile(const config::Profile &p)
     f.enter = p.enter;
     f.localEcho = p.localEcho;
     f.autoReconnect = p.autoReconnect;
+    f.screenTimestamps = p.screenTimestamps;
+    f.logEnabled = p.logEnabled;
+    f.logTimestamps = p.logTimestamps;
+    for (const auto &c : p.onConnect)
+        f.onConnect += (f.onConnect.empty() ? "" : "\r\n") + c;
     f.highlight = JoinSets(p.highlight);
     f.originalId = p.id;
     return f;
@@ -155,6 +179,10 @@ config::Profile ProfileFromForm(const ProfileForm &f, const config::Profile *ori
     p.enter = f.enter;
     p.localEcho = f.localEcho;
     p.autoReconnect = f.autoReconnect;
+    p.screenTimestamps = f.screenTimestamps;
+    p.logEnabled = f.logEnabled;
+    p.logTimestamps = f.logTimestamps;
+    p.onConnect = SplitCommands(f.onConnect);
     p.highlight = SplitSets(f.highlight);
     if (p.highlight == std::vector<std::string>{"default"})
         p.highlight.clear(); // the default anyway

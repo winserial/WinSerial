@@ -26,6 +26,10 @@ struct ProfileForm
     serial::EnterMode enter = serial::EnterMode::Cr;
     bool localEcho = false;
     bool autoReconnect = true;
+    bool screenTimestamps = false;
+    bool logEnabled = false;
+    bool logTimestamps = true;
+    std::string onConnect; // one command per line (CRLF or LF)
     std::string highlight; // comma-separated rule sets; empty = default
     std::string originalId; // id of the profile being edited; empty for a new one
 };
@@ -61,6 +65,9 @@ std::optional<FormError> ValidateForm(const ProfileForm &form, const std::vector
 
 // Builds the profile from a valid form. `original` keeps fields the dialog does not show.
 config::Profile ProfileFromForm(const ProfileForm &form, const config::Profile *original);
+
+// The "Type after opening" box: one command per line, blank lines dropped.
+std::vector<std::string> SplitCommands(const std::string &text);
 
 // A unique profile id from a name or port: "Pi4 console" -> "pi4-console", "COM5" -> "port-com5"
 // (an id cannot look like a port name: `winserial com5` opens the port).

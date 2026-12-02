@@ -20,7 +20,8 @@ using nlohmann::json;
 
 const std::set<std::string> kKnownFields = {"id",         "name",     "port",        "baud",      "dataBits",
                                             "parity",     "stopBits", "flowControl", "localEcho", "enter",
-                                            "highlight",  "autoReconnect"};
+                                            "highlight",  "autoReconnect", "log",
+                                            "screenTimestamps", "onConnect"};
 
 std::string StringOr(const json &j, const char *key, const std::string &fallback)
 {
@@ -219,6 +220,42 @@ ProfileFile ParseProfiles(std::string_view text)
             for (const json &v : h)
                 p.highlight.push_back(v.get<std::string>());
         }
+        if (j.contains("screenTimestamps"))
+        {
+            if (!j["screenTimestamps"].is_boolean())
+            {
+                fail("\"screenTimestamps\" must be true or false");
+                continue;
+            }
+            p.screenTimestamps = j["screenTimestamps"].get<bool>();
+        }
+        if (j.contains("log"))
+        {
+            const json &l = j["log"];
+            const bool okShape = l.is_object() && (!l.contains("enabled") || l["enabled"].is_boolean()) &&
+                                 (!l.contains("timestamps") || l["timestamps"].is_boolean());
+            if (!okShape)
+            {
+                fail("\"log\" must be { \"enabled\": true/false, \"timestamps\": true/false }");
+                continue;
+            }
+            p.logEnabled = l.value("enabled", false);
+            p.logTimestamps = l.value("timestamps", true);
+        }
+        if (j.contains("onConnect"))
+        {
+            const json &c = j["onConnect"];
+            const auto isLine = [](const json &v) {
+                return v.is_string() && v.get<std::string>().find_first_of("\r\n") == std::string::npos;
+            };
+            if (!c.is_array() || !std::all_of(c.begin(), c.end(), isLine))
+            {
+                fail("\"onConnect\" must be an array of commands, one line each");
+                continue;
+            }
+            for (const json &v : c)
+                p.onConnect.push_back(v.get<std::string>());
+        }
         if (!seen.insert(Lower(p.id)).second)
         {
             fail("duplicate id (ids are not case-sensitive)");
@@ -276,6 +313,12 @@ std::string SerializeProfiles(const std::vector<Profile> &profiles)
             j["autoReconnect"] = false;
         if (!p.highlight.empty())
             j["highlight"] = p.highlight;
+        if (p.logEnabled || !p.logTimestamps)
+            j["log"] = {{"enabled", p.logEnabled}, {"timestamps", p.logTimestamps}};
+        if (p.screenTimestamps)
+            j["screenTimestamps"] = true;
+        if (!p.onConnect.empty())
+            j["onConnect"] = p.onConnect;
         if (!p.extraJson.empty())
         {
             const json extra = json::parse(p.extraJson, nullptr, false);

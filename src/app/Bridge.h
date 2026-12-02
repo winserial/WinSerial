@@ -4,6 +4,7 @@
 #pragma once
 
 #include "app/EscapeKeys.h"
+#include "log/SessionLog.h"
 #include "serial/LineMode.h"
 #include "serial/Settings.h"
 
@@ -76,6 +77,18 @@ public:
     // Runs the event loop until the session ends.
     End Run(console::InputReader &input);
     const std::string &Error() const { return error_; }
+
+    // Both live across reconnects (owned by the session). Without SetTimestamper the bridge uses
+    // its own (off); without SetSessionLog, Ctrl+] l says the log is not available.
+    void SetSessionLog(log::SessionLog *sessionLog) { log_ = sessionLog; }
+    void SetTimestamper(log::ScreenTimestamper *stamper) { stamper_ = stamper ? stamper : &ownStamper_; }
+
+    // Typed to the device once it is ready: when it has been quiet for kOnConnectQuiet (a device
+    // that is already at its prompt sends nothing when the port opens; a booting one does), at the
+    // latest kOnConnectMaxWait after Run() starts. `input` already ends each command with Enter.
+    void SetOnConnect(std::string input) { onConnect_ = std::move(input); }
+    static constexpr std::chrono::milliseconds kOnConnectQuiet{500};
+    static constexpr std::chrono::milliseconds kOnConnectMaxWait{3000};
     // Ctrl+] e may have changed it; the next connection of the session keeps it.
     bool Echo() const { return options_.echo; }
 
@@ -94,6 +107,8 @@ private:
     void ScheduleRulesCheck();
     void ReloadRules();
     void Finish(End end, std::string error);
+    void ToggleLog();
+    void ArmOnConnect(std::chrono::steady_clock::time_point when);
     std::string InfoText() const;
     std::string SetsText() const; // "default,kernel"
 
@@ -107,6 +122,12 @@ private:
     serial::LineMode lineMode_;
     boost::asio::steady_timer flushTimer_;
     boost::asio::steady_timer rulesTimer_;
+    boost::asio::steady_timer onConnectTimer_;
+    std::chrono::steady_clock::time_point onConnectDeadline_;
+    std::string onConnect_; // not sent yet
+    log::ScreenTimestamper ownStamper_;
+    log::ScreenTimestamper *stamper_ = &ownStamper_;
+    log::SessionLog *log_ = nullptr;
     std::optional<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>> work_;
 
     std::array<char, 4096> readBuffer_{};
