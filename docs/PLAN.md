@@ -305,7 +305,33 @@ Exit codes: 0 normal (`Ctrl+] x`), 1 error, 2 usage, 255 port could not be opene
 `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\WinSerial\winserial.json`: base `WinSerial`
 profile (picker) + `WinSerial: <name>` per profile, GUIDs = UUIDv5 of the id in a WinSerial namespace,
 `tabColor` from `wtTab.color`. Rewritten when profiles change, only after `--wt-install`.
-`settings.json` is never edited again.
+
+**Terminal's stubs (decided 2026-12-02, changed the same day to follow WinSSH #31/#32).** The first
+time WT sees a fragment profile it lists its GUID in `state.json` ("generatedProfiles") and writes a
+stub `{"guid", "hidden": false, "name", "source": "WinSerial"}` into `settings.json`; from then on
+the stub's `name` wins over the fragment's. Two problems follow, both fixed by `wt::WriteFragment`
+after it writes the fragment (`wt/TerminalSettings`, `UpdateTerminalStubs`). It reads the old
+fragment first and compares GUIDs:
+
+- **A GUID entering the fragment** (a profile id used again: added again, imported, another
+  profile renamed to it). WT dropped the stub when the profile left the fragment, finds the GUID in
+  `state.json` without a stub, takes it as deleted by the user and hides it. So the stub is put back,
+  only when `state.json` remembers the GUID and `settings.json` has no entry with it. GUIDs that
+  stay in the fragment are never touched, so an entry deleted in WT's settings stays deleted.
+- **An entry whose name changed** (same GUID, another name in the fragment): a profile renamed in
+  WinSerial kept its old name in the WT menu (found with "CB2-E13F8" → "CB2"). The stub's `name`
+  (`"source": "WinSerial"` only) is set to the new one. A name the user gave the entry in WT's
+  settings is kept until the WinSerial profile's name changes.
+
+Without an old fragment (first `--wt-install`, or after `--wt-uninstall`) every entry counts as new
+and as renamed, so every name is set. #33 first set every stub's name on every save (WinSerial's
+name always won, overwriting names given in WT); that was dropped for WinSSH's rule above. Names
+already out of step are fixed by `--wt-uninstall` then `--wt-install`, not by every save.
+
+Text edits only (the name string replaced, a stub object inserted; same surgery as 7.2, parser in
+`wt/Jsonc`); one read, one backup `settings.json.winserial.bak` and one write per file, and nothing
+written when nothing changed. A `settings.json` that cannot be parsed is left alone: the problem is
+reported as a note, and the fragment is still written.
 
 ### 7.2 Installer (per-user, like WinSSH)
 
@@ -316,8 +342,8 @@ profile (picker) + `WinSerial: <name>` per profile, GUIDs = UUIDv5 of the id in 
      prompt). **Decided (2026-12-02): if the user says no, or the uninstaller does not remove it,
      setup stops** (silent installs too). Without this, two `WinSerial.exe` end up on PATH.
   2. Remove the old `"name": "WinSerial"` profile from WT `settings.json` once (done by
-     `--wt-install`, `wt/LegacyProfile`, M4 PR 1), otherwise WT shows two WinSerial entries. This is
-     the only time we touch `settings.json`, and only to remove what 1.x added.
+     `--wt-install`, `wt/LegacyProfile`, M4 PR 1), otherwise WT shows two WinSerial entries. Apart
+     from step 3 and Terminal's stubs (7.1), this is the only change we make to `settings.json`.
   3. Found in the manual upgrade test: 1.x's uninstaller (`Remove-TerminalProfile.ps1`) removes
      every entry named "WinSerial", also the stub WT keeps for 2.x's picker when 2.x's fragment was
      installed before. WT still lists the picker's GUID in `state.json` ("generatedProfiles"), so it
@@ -325,7 +351,9 @@ profile (picker) + `WinSerial: <name>` per profile, GUIDs = UUIDv5 of the id in 
      does not help. `--wt-install` therefore also puts that one stub back (`{"guid", "hidden":
      false, "name": "WinSerial", "source": "WinSerial"}`, as WT writes it), only for the picker and
      only when `state.json` remembers it and `settings.json` has no entry with its GUID. Same text
-     surgery and backup as step 2.
+     surgery and backup as step 2. When there was no fragment before, the picker enters it and
+     `WriteFragment` (7.1) has already put the stub back; this step then finds it there. It still
+     matters when 2.x's fragment was installed while 1.x's uninstaller removed the stub.
 - Uninstall keeps `%APPDATA%\WinSerial` and logs.
 - "Open WinSerial in Windows Terminal" at the end runs `wt -d "%USERPROFILE%" "<app>\WinSerial.exe"`
   (WinSSH lesson: `wt -p` fails while WT has not read the new fragment).
@@ -598,6 +626,11 @@ Two PRs, like WinSSH's M4.
 - [x] `--wt-install` puts back the picker's stub that 1.x's uninstaller removed (7.2 step 3):
       `AddFragmentStub`, `StateRemembersProfile`; unit tests and e2e `wt-restore-picker`
       (`#! wt-state:` in `run.ps1`).
+- [x] Terminal's stubs follow WinSSH (7.1): `WriteFragment` puts back stubs of GUIDs entering the
+      fragment and renames stubs of entries whose name changed (`wt/TerminalSettings`, parser moved
+      to `wt/Jsonc`); #33's "WinSerial's name always wins" removed. Unit tests from WinSSH; e2e
+      `wt-sync-names`, `wt-sync-keeps-name`, `wt-install-names`, `wt-restore-entry`,
+      `wt-restore-picker(-installed)` (`#! wt-fragment:` in `run.ps1`).
 - [x] Manual: upgrade over 1.7.2 on a PC (UAC, 1.x removed, WT menu, PATH), uninstall, reinstall.
       Declining the 1.x removal stops setup; accepting it removes 1.x and installs 2.x. Found and
       fixed the hidden picker entry (7.2 step 3).

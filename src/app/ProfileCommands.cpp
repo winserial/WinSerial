@@ -151,7 +151,8 @@ int RunWtInstall()
     for (const auto &e : pf.errors)
         PrintError("winserial: profiles.json: " + e + " (profile skipped)\n");
     std::string error;
-    if (!wt::WriteFragment(pf.profiles, &error))
+    std::string note;
+    if (!wt::WriteFragment(pf.profiles, &error, &note))
     {
         PrintError("winserial: " + error + "\n");
         return 1;
@@ -159,6 +160,10 @@ int RunWtInstall()
     Print("Windows Terminal profiles written to " + PathText(wt::FragmentPath()) + "\n" + "  WinSerial" +
           (pf.profiles.empty() ? "" : " + " + std::to_string(pf.profiles.size()) + " profile(s)") +
           ", started with " + PathText(wt::CurrentExePath()) + "\n");
+    // Entries put back or renamed in Terminal's settings.json (without an old fragment every name is
+    // set), or why that file could not be changed; never fatal.
+    if (!note.empty())
+        Print(note + "\n");
 
     // The entry WinSerial 1.x added to settings.json would show up as a second "WinSerial".
     int failed = 0;

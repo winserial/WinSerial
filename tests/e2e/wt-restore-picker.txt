@@ -3,11 +3,12 @@
 #! args: --wt-install
 #! no-device
 # Windows Terminal remembers the picker (state.json) but its stub is gone from settings.json
-# (1.x's uninstaller removed it): --wt-install puts it back, or Terminal keeps it hidden.
+# (1.x's uninstaller removed it). With no fragment before, the picker enters it, so writing the
+# fragment puts the stub back, or Terminal keeps it hidden; the 1.x cleanup then finds it there.
+expect shown again in Windows Terminal: WinSerial
 expect Removed the WinSerial 1.x profile
-expect Restored the "WinSerial" entry
 exit 0
 expect-file ${WT}/settings.json "guid": "{dabe2aaf-879d-5b45-b45d-58a8d16bc319}"
 expect-file ${WT}/settings.json "source": "WinSerial"
 reject-file ${WT}/settings.json 0989c721
-reject-file ${WT}/settings.json.winserial-1x.bak dabe2aaf
+reject-file ${WT}/settings.json.winserial.bak dabe2aaf

@@ -1,0 +1,15 @@
+#! wt-settings: tests\e2e\wt\settings-stubs.json
+#! before: --save pi4 COM3 --name Pi4-old-name
+#! before: --wt-install
+#! args: --save pi4 COM3 --name Pi4-console
+#! no-device
+# Windows Terminal keeps the name a WinSerial entry had when it first saw it (its stub in
+# settings.json wins over the fragment): when a profile's name changes, saving it sets the stub's
+# name too, after a backup.
+expect renamed in Windows Terminal: WinSerial: Pi4-console
+exit 0
+expect-file ${WT}/Fragments/winserial.json "name": "WinSerial: Pi4-console"
+expect-file ${WT}/settings.json "name": "WinSerial: Pi4-console"
+reject-file ${WT}/settings.json Pi4-old-name
+expect-file ${WT}/settings.json "name": "Windows PowerShell"
+expect-file ${WT}/settings.json.winserial.bak Pi4-old-name

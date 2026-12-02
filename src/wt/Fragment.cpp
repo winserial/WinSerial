@@ -3,6 +3,7 @@
 
 #include "config/JsonFile.h"
 #include "util/Utf8.h"
+#include "wt/TerminalSettings.h"
 
 #include <windows.h>
 
@@ -110,6 +111,11 @@ std::filesystem::path FragmentPath()
     return FragmentDir() / L"winserial.json";
 }
 
+std::string EntryName(const config::Profile &profile)
+{
+    return "WinSerial: " + (profile.name.empty() ? profile.id : profile.name);
+}
+
 std::string BuildFragment(const std::vector<config::Profile> &profiles, const std::filesystem::path &exePath)
 {
     const std::string exe = util::WideToUtf8(exePath.wstring());
@@ -124,7 +130,7 @@ std::string BuildFragment(const std::vector<config::Profile> &profiles, const st
     for (const auto &p : profiles)
     {
         json wtp = {{"guid", ProfileGuid(p.id)},
-                    {"name", "WinSerial: " + (p.name.empty() ? p.id : p.name)},
+                    {"name", EntryName(p)},
                     {"commandline", quoted + " " + p.id}, // ids contain no spaces or quotes
                     {"icon", exe},
                     {"hidden", false}};
@@ -150,9 +156,44 @@ std::filesystem::path CurrentExePath()
     }
 }
 
-bool WriteFragment(const std::vector<config::Profile> &profiles, std::string *error)
+bool WriteFragment(const std::vector<config::Profile> &profiles, std::string *error, std::string *note)
 {
-    return config::WriteTextFileAtomic(FragmentPath(), BuildFragment(profiles, CurrentExePath()), error);
+    if (note)
+        note->clear();
+
+    // Entries already in the fragment: Terminal knows them. A missing stub for one of those is a
+    // deletion by the user, and a stub name that differs is a name the user gave: both are kept.
+    std::vector<FragmentEntry> before;
+    if (const auto old = config::ReadTextFile(FragmentPath()))
+        before = FragmentEntries(*old);
+
+    const std::string text = BuildFragment(profiles, CurrentExePath());
+    if (!config::WriteTextFileAtomic(FragmentPath(), text, error))
+        return false;
+
+    // After the fragment, so Terminal finds the profiles when it reloads settings.json. Without an
+    // old fragment (first --wt-install, or after --wt-uninstall) every name is set, which also
+    // fixes stubs left with old names.
+    const std::vector<FragmentEntry> now = FragmentEntries(text);
+    const StubUpdate r =
+        UpdateTerminalStubs(NewEntries(before, now), before.empty() ? now : RenamedEntries(before, now));
+    if (note)
+    {
+        auto add = [&](const std::string &what) { *note += (note->empty() ? "" : "; ") + what; };
+        auto addNames = [&](const char *what, const std::vector<std::string> &names) {
+            if (names.empty())
+                return;
+            std::string line = what;
+            for (size_t i = 0; i < names.size(); ++i)
+                line += (i ? ", " : " ") + names[i];
+            add(line);
+        };
+        addNames("shown again in Windows Terminal:", r.restored);
+        addNames("renamed in Windows Terminal:", r.renamed);
+        if (!r.error.empty())
+            add("could not update Windows Terminal's settings: " + r.error);
+    }
+    return true;
 }
 
 bool RemoveFragment(std::string *error)
@@ -182,9 +223,10 @@ std::string SyncIfInstalled(const std::vector<config::Profile> &profiles)
     if (!IsInstalled())
         return {};
     std::string error;
-    if (!WriteFragment(profiles, &error))
+    std::string note;
+    if (!WriteFragment(profiles, &error, &note))
         return "could not update the Windows Terminal profiles: " + error;
-    return {};
+    return note;
 }
 
 } // namespace winserial::wt

@@ -1,0 +1,11 @@
+{
+  "profiles": [
+    {
+      "commandline": "\"C:\\Program Files\\WinSerial\\WinSerial.exe\"",
+      "guid": "{dabe2aaf-879d-5b45-b45d-58a8d16bc319}",
+      "hidden": false,
+      "icon": "C:\\Program Files\\WinSerial\\WinSerial.exe",
+      "name": "WinSerial"
+    }
+  ]
+}

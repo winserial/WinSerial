@@ -1,0 +1,14 @@
+#! wt-settings: tests\e2e\wt\settings-stubs.json
+#! before: --save pi4 COM3 --name Pi4-console
+#! args: --wt-install
+#! no-device
+# Without a fragment before (first --wt-install, or after --wt-uninstall), --wt-install sets the
+# names of the stubs Windows Terminal keeps for WinSerial entries to WinSerial's names. This is how
+# names already out of step are fixed: later saves only rename an entry when its profile's name
+# changes.
+expect Windows Terminal profiles written to
+expect renamed in Windows Terminal: WinSerial: Pi4-console
+exit 0
+expect-file ${WT}/settings.json "name": "WinSerial: Pi4-console"
+reject-file ${WT}/settings.json Pi4-old-name
+expect-file ${WT}/settings.json.winserial.bak Pi4-old-name
