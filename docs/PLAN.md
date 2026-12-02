@@ -686,6 +686,9 @@ version), so it ships as **2.1.0** instead of holding 2.0.0 back.
       Windows 10 1809 (LTSC 2019, still allowed by the installer) shows them right; top-level keys
       of `profiles.json` kept on save (comments are not; documented); `--delete` of an unknown
       profile exits 2; the "Tag release" workflow leaves its own job out of the CI check.
+- [x] 2.1.1: the 2.1.0 fix for keys typed as a session ends did nothing: `io_.poll()` on a stopped
+      io_context runs no handler, so it is restarted first (`RunLeftoverHandlers`, with a test).
+      Boost.System error texts in UTF-8 (`BOOST_SYSTEM_USE_UTF8`), as WinSSH does.
 - [ ] Manual: a board that resets on DTR/RTS (ESP32 / Arduino), `--dtr off --rts off` on open.
       Skipped for now (2026-12-02): no such board at hand.
 - **Done when:** Board reset / USB replug during `Ctrl+] l` logging continues in the same tab and file.
